@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>客户订单列表 - OMS原型</title>
+  <link rel="stylesheet" href="../assets/app.css">
+  <style>
+    :root {
+      --detail-blue: #2563eb;
+      --detail-blue-deep: #1d4ed8;
+      --detail-line: #dde4ee;
+      --detail-ink: #23344d;
+      --detail-muted: #5b6778;
+      --page: #e9eef5;
+      --ink: #23344d;
+      --text: #334155;
+      --muted: #5b6778;
+      --line: #dde4ee;
+      --blue: #2563eb;
+    }
+    body { min-width: 1180px; }
+    button, input, select, textarea { font: inherit; }
+    .detail-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 14px 18px 40px; background: var(--page); }
+    .page-head { position: relative; z-index: 5; display: flex; align-items: center; gap: 9px; min-height: 52px; margin-bottom: 10px; padding: 0 13px 0 17px; border: 1px solid var(--detail-line); border-radius: 4px; background: #fff; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
+    .page-title { display: flex; align-items: center; gap: 8px; color: var(--detail-ink); font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .page-title svg { width: 16px; height: 16px; color: #64748b; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .page-head-spacer { flex: 1; }
+    .detail-btn { height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border: 1px solid #d9dee7; border-radius: 6px; background: #fff; color: #334155; font-size: 12px; white-space: nowrap; cursor: pointer; transition: .15s ease; }
+    .detail-btn:hover { border-color: #b7c1d2; background: #fafbfc; }
+    .detail-btn.primary { color: #fff; border-color: var(--detail-blue); background: var(--detail-blue); box-shadow: 0 2px 5px rgba(47,116,255,.18); }
+    .detail-btn.primary:hover { border-color: var(--detail-blue-deep); background: var(--detail-blue-deep); }
+    .detail-btn.outline-primary { color: var(--detail-blue); border-color: #bcd4ff; background: #f8fbff; }
+    .detail-btn.outline-primary:hover { border-color: #8db7ff; background: #f1f7ff; }
+    .detail-section { margin-top: 11px; overflow: visible; border: 1px solid var(--detail-line); border-radius: 4px; background: #fff; box-shadow: 0 4px 14px rgba(15,23,42,.035); }
+    .detail-section-head { min-height: 37px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #eef1f5; background: #fafbfc; }
+    .detail-section-title { display: inline-flex; align-items: center; gap: 8px; color: var(--detail-ink); font-size: 13px; font-weight: 700; }
+    .detail-section-title svg { width: 11px; height: 11px; color: #64748b; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .detail-section-body { padding: 17px 16px 19px; }
+    .form-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); column-gap: 22px; row-gap: 17px; }
+    .span-2 { grid-column: span 2; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .field { min-width: 0; }
+    .field-label { min-height: 18px; display: flex; align-items: center; gap: 5px; margin-bottom: 5px; color: var(--text); font-size: 12px; white-space: nowrap; }
+    .required { color: #c62828; font-size: 11px; }
+    .field-help { width: 14px; height: 14px; display: inline-grid; place-items: center; border-radius: 50%; color: #526176; background: #f0f2f5; font-size: 11px; font-weight: 700; cursor: help; }
+    .control { width: 100%; height: 32px; padding: 0 9px; border: 1px solid #d9e1ec; border-radius: 6px; background: #fff; color: var(--text); font-size: 12px; }
+    .control[readonly] { color: #8d96a7; background: #f5f6f8; }
+    .control::placeholder { color: #64748b; }
+    select.control { appearance: none; background-image: linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%); background-position: calc(100% - 12px) 12px,calc(100% - 8px) 12px; background-size: 4px 4px,4px 4px; background-repeat: no-repeat; }
+    .status-pill { display: inline-flex; height: 26px; align-items: center; padding: 0 9px; border-radius: 3px; color: #7c5500; background: #fff6de; font-size: 11px; font-weight: 600; }
+    .multi-control { min-height: 30px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 4px 7px; border: 1px solid #e2e5eb; border-radius: 3px; background: #fbfcfd; }
+    .mini-tag { display: inline-flex; min-height: 20px; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid #dbe8ff; border-radius: 3px; color: #3268c4; background: #f1f7ff; font-size: 11px; white-space: nowrap; }
+    .multi-add { height: 20px; padding: 0 5px; border: 0; border-radius: 3px; color: #5b6778; background: transparent; font-size: 11px; cursor: pointer; }
+    .multi-add:hover { color: var(--detail-blue); background: #edf5ff; }
+    .field--new { position: relative; }
+    .field--new::before { content: ""; position: absolute; inset: -8px -9px -8px -9px; z-index: 0; border: 1px dashed #a8c9ff; border-radius: 5px; background: linear-gradient(180deg,rgba(238,245,255,.72),rgba(250,252,255,.28)); pointer-events: none; }
+    .field--new > * { position: relative; z-index: 1; }
+
+    .help-dot { position: relative; }
+    .help-tip { position: absolute; left: 50%; bottom: calc(100% + 7px); z-index: 30; width: 240px; padding: 8px 9px; border: 1px solid #dfe4ec; border-radius: 4px; color: #5f697a; background: #fff; box-shadow: 0 8px 24px rgba(27,42,74,.12); font-size: 11px; line-height: 1.55; opacity: 0; visibility: hidden; transform: translate(-50%,3px); transition: .15s ease; pointer-events: none; }
+    .help-tip::after { content: ""; position: absolute; left: 50%; top: 100%; width: 7px; height: 7px; border-right: 1px solid #dfe4ec; border-bottom: 1px solid #dfe4ec; background: #fff; transform: translate(-50%,-4px) rotate(45deg); }
+    .help-dot:hover .help-tip, .help-dot:focus-within .help-tip { opacity: 1; visibility: visible; transform: translate(-50%,0); }
+    .consignment-editor { min-height: 30px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 4px 7px; border: 1px solid #cbdcfb; border-radius: 3px; background: #fff; transition: .15s ease; }
+    .consignment-editor:focus-within { border-color: #7dabff; box-shadow: 0 0 0 2px rgba(47,116,255,.1); }
+    .consignment-chips { display: flex; min-width: 0; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .consignment-chip { max-width: 100%; display: inline-flex; min-height: 21px; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid #d6e6ff; border-radius: 3px; color: #2d62ba; background: #f2f7ff; font-size: 11px; }
+    .consignment-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip-remove { width: 13px; height: 13px; flex: 0 0 13px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #86a7d7; cursor: pointer; }
+    .chip-remove:hover { color: #d84a4a; background: #ffeded; }
+    .chip-remove svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    .consignment-input { min-width: 76px; flex: 1; height: 21px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 11px; outline: none; }
+    .consignment-input::placeholder { color: #64748b; }
+    .consignment-add { height: 21px; flex: 0 0 auto; padding: 0 6px; border: 1px solid #d6e6ff; border-radius: 3px; color: #2f64bc; background: #f7fbff; font-size: 11px; cursor: pointer; }
+    .consignment-add:hover { border-color: #9fc3ff; background: #eef6ff; }
+    .consignment-count { margin-left: 2px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .field-error { display: none; margin-top: 4px; color: #c62828; font-size: 11px; }
+    .field-error.show { display: block; }
+    .textarea { min-height: 58px; resize: vertical; padding-top: 7px; }
+    .transport-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 22px; }
+    .note-card { display: flex; align-items: flex-start; gap: 10px; margin-top: 11px; padding: 11px 13px; border: 1px solid #dbe8fb; border-radius: 4px; color: #536174; background: #f7fbff; font-size: 11px; line-height: 1.65; }
+    .note-card svg { width: 15px; height: 15px; flex: 0 0 15px; margin-top: 1px; color: #4c86e8; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .note-card b { color: #2e5fa9; }
+    .prototype-toggle { position: fixed; right: 20px; bottom: 20px; z-index: 50; height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border: 1px solid #cfe0fb; border-radius: 17px; color: #356bbd; background: #fff; box-shadow: 0 6px 18px rgba(21,55,114,.12); font-size: 11px; cursor: pointer; }
+    .prototype-toggle:hover { background: #f8fbff; }
+    .prototype-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .prototype-note { position: fixed; right: 20px; bottom: 60px; z-index: 49; width: 330px; padding: 15px 16px; border: 1px solid #dfe5ee; border-radius: 7px; background: #fff; box-shadow: 0 14px 40px rgba(20,38,75,.16); opacity: 0; visibility: hidden; transform: translateY(8px); transition: .18s ease; }
+    .prototype-note.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .prototype-note h3 { margin: 0 0 7px; color: #263247; font-size: 12px; }
+    .prototype-note p { margin: 0 0 8px; color: #687285; font-size: 11px; line-height: 1.7; }
+    .prototype-note ul { margin: 0; padding-left: 15px; color: #687285; font-size: 11px; line-height: 1.75; }
+    .prototype-note b { color: #356bbd; }
+    .toast { position: fixed; left: 50%; top: 72px; z-index: 80; padding: 8px 13px; border: 1px solid #d9e4f5; border-radius: 4px; color: #3c526e; background: #fff; box-shadow: 0 8px 24px rgba(22,45,85,.14); font-size: 11px; opacity: 0; transform: translate(-50%,-8px); transition: .18s ease; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translate(-50%,0); }
+    @media (max-width: 1120px) { body { min-width: 980px; } .form-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .span-2,.span-4,.span-6 { grid-column: span 3; } }
+    /* Customer order list prototype */
+    .oms-tabs { display:flex; align-items:center; gap:8px; }
+    .oms-home { height:28px; display:inline-flex; align-items:center; padding:0 13px; border-radius:4px; color:#5e6d82; background:#f2f4f7; font-size:12px; }
+    .oms-tab { height:28px; display:inline-flex; align-items:center; gap:8px; padding:0 12px; border-radius:4px; color:#2563eb; background:#edf4ff; font-size:12px; font-weight:600; }
+    .oms-tab button { width:14px; height:14px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; color:#87a8d8; background:transparent; cursor:pointer; }
+    .oms-tab button:hover { color:#fff; background:#8aaee0; }
+    .oms-tab svg { width:9px; height:9px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+
+    .list-page { padding-bottom:18px; }
+    .query-card, .table-card { border:1px solid var(--detail-line); border-radius:5px; background:#fff; box-shadow:0 3px 10px rgba(22,44,84,.035); }
+    .query-card { margin-top:2px; }
+    .query-head { min-height:49px; display:flex; align-items:center; gap:10px; padding:0 14px; border-bottom:1px solid #edf1f5; }
+    .query-title { display:inline-flex; align-items:center; gap:7px; color:var(--detail-ink); font-size:13px; font-weight:700; }
+    .query-caret { width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:6px solid #2563eb; }
+    .query-actions { margin-left:auto; display:flex; align-items:center; gap:7px; }
+    .query-btn { height:32px; padding:0 13px; border:1px solid transparent; border-radius:6px; color:#2563eb; background:#edf4ff; font-size:12px; font-weight:600; cursor:pointer; }
+    .query-btn:hover { background:#e2efff; }
+    .query-btn.primary { color:#fff; background:#2563eb; border-color:#2563eb; }
+    .query-btn.primary:hover { background:#1f62e8; }
+    .query-body { padding:14px 14px 15px; }
+    .query-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px 18px; }
+    .query-field { min-width:0; }
+    .query-field.wide { grid-column:span 2; }
+    .query-field label { display:block; margin-bottom:5px; color:#526176; font-size:12px; line-height:16px; }
+    .query-field input, .query-field select { width:100%; height:32px; padding:0 9px; border:1px solid #d9e1ec; border-radius:6px; color:#334155; background:#fff; font-size:12px; }
+    .query-field input::placeholder { color:#64748b; }
+    .query-field select { appearance:none; background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%); background-position:calc(100% - 12px) 13px,calc(100% - 8px) 13px; background-size:4px 4px,4px 4px; background-repeat:no-repeat; }
+    .advanced-field { display:none; }
+    .query-body.expanded .advanced-field { display:block; }
+    .date-range { display:flex; align-items:center; gap:6px; }
+    .date-range input { min-width:0; }
+    .date-range span { color:#64748b; font-size:11px; }
+
+    .list-card { margin-top:10px; overflow:hidden; }
+    .list-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:53px; padding:10px 14px; border-bottom:1px solid #edf1f5; }
+    .list-title { margin-right:auto; color:var(--detail-ink); font-size:13px; font-weight:700; white-space:nowrap; }
+    .toolbar-btn { height:30px; padding:0 12px; border:1px solid #dbe2ec; border-radius:4px; color:#5e6d82; background:#fff; font-size:11px; white-space:nowrap; cursor:pointer; }
+    .toolbar-btn:hover:not(:disabled) { border-color:#9fc0f7; color:#2563eb; background:#f7fbff; }
+    .toolbar-btn:disabled { color:#b2bac6; background:#fafbfc; cursor:not-allowed; }
+    .toolbar-btn.primary { color:#fff; border-color:#2563eb; background:#2563eb; }
+    .toolbar-btn.primary:hover { border-color:#1f62e8; background:#1f62e8; }
+    .status-tabs { display:flex; align-items:center; gap:4px; padding:8px 14px; overflow-x:auto; border-bottom:1px solid #edf1f5; background:#fff; }
+    .status-tab { height:32px; flex:0 0 auto; padding:0 12px; border:1px solid transparent; border-radius:6px; color:#526176; background:transparent; font-size:12px; white-space:nowrap; cursor:pointer; }
+    .status-tab:hover { background:#f7f9fc; }
+    .status-tab.active { color:#2563eb; border-color:#d7e7ff; background:#edf5ff; font-weight:600; }
+    .table-scroll { max-height:calc(100vh - 340px); min-height:340px; overflow:auto; }
+    .order-table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; color:#334155; font-size:12px; }
+    .order-table thead th { position:sticky; top:0; z-index:30; height:34px; padding:0 9px; border-bottom:1px solid #e3e8ef; border-right:1px solid #edf1f5; color:#637085; background:#f8fafc; font-weight:500; text-align:left; white-space:nowrap; }
+    .order-table thead th .sort { margin-left:4px; color:#64748b; font-size: 11px; }
+    .order-table tbody td { height:42px; padding:5px 9px; border-bottom:1px solid #edf1f5; border-right:1px solid #f1f4f7; background:#fff; vertical-align:middle; white-space:nowrap; }
+    .order-table tbody tr:hover td { background:#f8fbff; }
+    .order-table tbody tr.selected td { background:#f2f7ff; }
+    .col-check { width:38px; min-width:38px; text-align:center; }
+    .col-order { width:180px; min-width:180px; }
+    .col-version { width:72px; min-width:72px; text-align:center; font-variant-numeric:tabular-nums; }
+    .col-customer-consignment { width:260px; min-width:260px; }
+    .customer-consignment-cell { max-width:260px; overflow:hidden; text-overflow:ellipsis; }
+    .customer-consignment-cell .ref-no { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .col-status { width:96px; min-width:96px; }
+    .col-customer { width:180px; min-width:180px; }
+    .col-product { width:176px; min-width:176px; }
+    .col-qty { width:100px; min-width:100px; }
+    .col-place { width:170px; min-width:170px; }
+    .col-short { width:112px; min-width:112px; }
+    .col-company { width:190px; min-width:190px; }
+    .col-time { width:150px; min-width:150px; }
+    .col-confirm { width:104px; min-width:104px; }
+    .col-consignment { width:180px; min-width:180px; }
+    .col-progress { width:132px; min-width:132px; font-variant-numeric:tabular-nums; }
+    .col-arrange { width:132px; min-width:132px; font-variant-numeric:tabular-nums; }
+    .col-source { width:96px; min-width:96px; }
+    .col-source-no { font-variant-numeric:tabular-nums; }
+    .query-body.collapsed { display:none; }
+    .col-route { width:280px; min-width:280px; }
+    .col-scope { width:132px; min-width:132px; }
+    .col-contract { width:92px; min-width:92px; }
+    .col-crm-contract-no { width:150px; min-width:150px; font-variant-numeric:tabular-nums; }
+    .col-crm-contract-version { width:92px; min-width:92px; }
+    .col-person { width:84px; min-width:84px; }
+    .col-department { width:104px; min-width:104px; }
+    .col-created { width:150px; min-width:150px; }
+    .col-action { width:430px; min-width:430px; }
+    .order-table tbody tr[data-order] { cursor:pointer; }
+    .route-cell, .creator-info-cell { min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .route-path { overflow:hidden; color:#334155; text-overflow:ellipsis; white-space:nowrap; }
+    .route-mode { color:#8b96a7; font-size:10px; }
+    .route-line { overflow:hidden; color:#334155; text-overflow:ellipsis; white-space:nowrap; }
+    .route-line b { margin-right:6px; color:#2563eb; font-weight:600; }
+    .route-line-content { color:#334155; }
+    .route-item { margin-right:10px; color:#64748b; }
+    .route-more { color:#2563eb; font-size:11px; }
+    .creator-info-cell small { color:#8b96a7; font-size:10px; }
+    .confirm-status, .contract-status { display:inline-flex; min-height:22px; align-items:center; padding:0 7px; border:1px solid #d7dee8; border-radius:10px; color:#526176; background:#f8fafc; font-size:11px; white-space:nowrap; }
+    .confirm-status.pending { color:#2563eb; border-color:#bed5ff; background:#edf5ff; }
+    .confirm-status.confirmed { color:#047857; border-color:#b7dfd0; background:#ecfdf5; }
+    .row-actions { display:flex; align-items:center; gap:4px; }
+    .row-action-link { height:26px; display:inline-flex; align-items:center; padding:0 7px; border:1px solid #cfe0ff; border-radius:4px; color:#2563eb; background:#f8fbff; font-size:11px; text-decoration:none; white-space:nowrap; }
+    .row-action-link:hover { background:#edf5ff; }
+    /* 本期删除「确认状态」：列与筛选项一并隐藏 */
+    .col-confirm { display:table-cell !important; }
+    .row-more-trigger[aria-expanded="true"] { color:#2563eb; border-color:#bcd4ff; background:#f8fbff; }
+    .row-more-source[hidden] { display:none; }
+    .row-action-menu { position:fixed; z-index:220; min-width:126px; padding:4px; border:1px solid #dce3ed; border-radius:6px; background:#fff; box-shadow:0 12px 28px rgba(15,23,42,.18); }
+    .row-action-menu[hidden] { display:none; }
+    .row-action-menu button { width:100%; height:30px; display:flex; align-items:center; padding:0 9px; border:0; border-radius:4px; color:#475569; background:#fff; font-size:11px; white-space:nowrap; cursor:pointer; }
+    .row-action-menu button:hover { color:#2563eb; background:#f4f8ff; }
+    .merge-drawer-backdrop { position:fixed; inset:0; z-index:240; display:flex; align-items:stretch; justify-content:flex-end; background:rgba(15,23,42,.42); }
+    .merge-drawer-backdrop[hidden] { display:none; }
+    .merge-drawer { width:min(820px,calc(100vw - 64px)); height:100vh; display:flex; flex-direction:column; overflow:hidden; border-left:1px solid #d9e1ec; background:#fff; box-shadow:-20px 0 54px rgba(15,23,42,.2); animation:merge-drawer-in .2s ease-out; }
+    @keyframes merge-drawer-in { from { opacity:.8; transform:translateX(28px); } to { opacity:1; transform:translateX(0); } }
+    .merge-drawer-head { min-height:68px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 20px; border-bottom:1px solid #edf1f5; }
+    .merge-drawer-title-wrap { display:flex; align-items:center; gap:11px; min-width:0; }
+    .merge-drawer-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border-radius:8px; color:#2563eb; background:#eef5ff; }
+    .merge-drawer-icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .merge-drawer-title { color:#172033; font-size:18px; font-weight:700; line-height:1.3; }
+    .merge-drawer-close { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:6px; color:#8a94a3; background:transparent; font-size:24px; line-height:1; cursor:pointer; }
+    .merge-drawer-close:hover { color:#475569; background:#f4f6f9; }
+    .merge-drawer-body { flex:1; overflow:auto; padding:12px 16px 14px; background:#fff; }
+    .merge-route-card { margin-bottom:12px; overflow:hidden; border:1px solid #dfe6ef; border-radius:8px; background:#fff; }
+    .merge-route-card:last-child { margin-bottom:0; }
+    .merge-route-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:12px 14px; border-bottom:1px solid #e8edf4; background:#f8fafc; }
+    .merge-route-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+    .merge-service-type-tag { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:1px solid; border-radius:5px; font-size:10px; font-weight:700; }
+    .merge-service-type-tag.transport { color:#1d4ed8; border-color:#bfd5fa; background:#edf5ff; }
+    .merge-service-type-tag.customs { color:#a16207; border-color:#f0d7a1; background:#fff8e8; }
+    .merge-service-type-tag.warehouse { color:#047857; border-color:#b7dfd0; background:#ecfdf5; }
+    .merge-route-index { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:1px solid #d7dee8; border-radius:5px; color:#526176; background:#f8fafc; font-size:11px; font-weight:700; }
+    .merge-route-order { color:#253044; font-size:13px; font-weight:700; }
+    .merge-route-customer { color:#7b8798; font-size:12px; }
+    .merge-route-count { flex:0 0 auto; margin-top:2px; color:#64748b; font-size:11px; }
+    .merge-route-meta { display:flex; align-items:center; flex-wrap:wrap; gap:5px 12px; margin-top:8px; }
+    .merge-route-path { color:#334155; font-size:12px; font-weight:600; }
+    .merge-route-mode { display:inline-flex; align-items:center; min-height:20px; padding:0 7px; border-radius:4px; color:#526176; background:#eef2f7; font-size:10px; }
+    .merge-product-table-wrap { overflow-x:auto; }
+    .merge-product-table { width:100%; min-width:690px; border-collapse:separate; border-spacing:0; table-layout:fixed; }
+    .merge-product-table th { height:34px; padding:0 10px; border-bottom:1px solid #e8edf4; color:#6b7789; background:#fff; font-size:11px; font-weight:600; text-align:left; white-space:nowrap; }
+    .merge-product-table td { padding:9px 10px; border-bottom:1px solid #edf1f5; color:#475569; font-size:12px; vertical-align:middle; }
+    .merge-product-row:last-child td { border-bottom:0; }
+    .merge-product-row:hover td { background:#fbfdff; }
+    .merge-product-name { color:#182235; font-size:13px; font-weight:700; line-height:1.4; }
+    .merge-product-line, .merge-product-relation-tip { margin-top:3px; color:#8a95a5; font-size:10px; line-height:1.4; }
+    .merge-qty-input { width:100%; height:32px; padding:0 9px; border:1px solid #8fa7c4; border-radius:6px; color:#1f2937; background:#fff; font-size:13px; font-weight:600; outline:none; box-sizing:border-box; }
+    .merge-qty-input:hover { border-color:#6f91b9; }
+    .merge-qty-input:focus { border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.14); }
+    .merge-qty-input.is-invalid { border-color:#d9534f; color:#c62828; box-shadow:0 0 0 2px rgba(217,83,79,.12); }
+    .merge-qty-unit { margin-top:4px; color:#7b8798; font-size:10px; }
+    .merge-qty-available { color:#7b8798; font-size:11px; line-height:1.5; }
+    .merge-qty-available strong { display:block; margin-top:2px; color:#4b5b70; font-size:12px; font-weight:600; }
+    .merge-relation-main { color:#526176; font-size:11px; line-height:1.45; }
+    .merge-item-delete { width:28px; height:28px; display:grid; place-items:center; border:1px solid #e0e6ee; border-radius:5px; color:#98a3b2; background:#fff; cursor:pointer; }
+    .merge-item-delete:hover { color:#c62828; border-color:#efc7c2; background:#fff3f2; }
+    .merge-item-delete svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .merge-empty { padding:54px 24px; color:#8a94a3; text-align:center; font-size:12px; }
+    .merge-drawer-foot { padding:12px 20px 16px; border-top:1px solid #edf1f5; background:#fff; }
+    .merge-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:10px; color:#667386; font-size:12px; }
+    .merge-summary-stats { display:inline-flex; align-items:center; min-height:28px; padding:0 9px; border:1px solid #e3e9f1; border-radius:6px; background:#f8fafc; line-height:1.4; }
+    .merge-total { text-align:right; }
+    .merge-total strong { margin-left:8px; color:#182235; font-size:16px; font-weight:700; }
+    .merge-fill-btn { width:100%; height:38px; justify-content:center; font-size:14px; }
+    @media(max-width:760px) { .merge-drawer { width:100vw; } }
+    .sticky-select { position:sticky; left:0; z-index:20; background:#fff; }
+    .sticky-order { position:sticky; left:38px; z-index:20; background:#fff; }
+    .sticky-consignment { position:sticky; left:218px; z-index:20; background:#fff; box-shadow:5px 0 7px -6px rgba(23,42,74,.22); }
+    .order-table thead .sticky-select, .order-table thead .sticky-order, .order-table thead .sticky-consignment { z-index:40; background:#f8fafc; }
+    .order-table tbody tr.selected .sticky-select, .order-table tbody tr.selected .sticky-order, .order-table tbody tr.selected .sticky-consignment { background:#f2f7ff; }
+    .sticky-action { position:sticky; right:0; z-index:21; background:#fff; box-shadow:-5px 0 7px -6px rgba(23,42,74,.22); }
+    .order-table thead .sticky-action { z-index:40; background:#f8fafc; }
+    .order-table tbody tr.selected .sticky-action { background:#f2f7ff; }
+    .order-link { color:#2563eb; font-weight:600; text-decoration:none; }
+    .order-link:hover { text-decoration:underline; }
+    .ref-list { display:flex; flex-direction:column; gap:3px; align-items:flex-start; }
+    .ref-no { color:#536174; font-variant-numeric:tabular-nums; line-height:16px; }
+    .status-pill { display:inline-flex; min-height:22px; align-items:center; padding:0 7px; border:1px solid; border-radius:10px; font-size: 11px; white-space:nowrap; }
+    .status-pill.created { color:#8c6a14; border-color:#ead8a8; background:#fff9eb; }
+    .status-pill.pending { color:#2563eb; border-color:#bed5ff; background:#edf5ff; }
+    .status-pill.scheduled { color:#526176; border-color:#d2d9e4; background:#f1f4f8; }
+    .status-pill.rejected { color:#c62828; border-color:#f3c7c2; background:#fff1ef; }
+    .status-pill.to-sign { color:#8a5a00; border-color:#efd8a4; background:#fff8e8; }
+    .status-pill.signing { color:#2563eb; border-color:#bed5ff; background:#edf5ff; }
+    .status-pill.running { color:#047857; border-color:#b7dfd0; background:#ecfdf5; }
+    .status-pill.completed { color:#475569; border-color:#cbd5e1; background:#f1f5f9; }
+    .status-pill.voided { color:#c62828; border-color:#f3c7c2; background:#fff1ef; }
+    .num { text-align:right; font-variant-numeric:tabular-nums; }
+    .muted { color:#98a4b4; }
+    .empty-dash { color:#5b6778; }
+    .row-action { height:26px; padding:0 7px; border:1px solid #cfe0ff; border-radius:4px; color:#2563eb; background:#f8fbff; font-size: 11px; cursor:pointer; }
+    .row-action:hover { background:#edf5ff; }
+    .pagination { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-height:45px; padding:0 14px; color:#7d899b; background:#fff; font-size: 11px; }
+    .pagination button { min-width:26px; height:26px; border:1px solid #e2e7ee; border-radius:3px; color:#667387; background:#fff; font-size: 11px; }
+    .pagination button.active { color:#2563eb; border-color:#bdd6ff; background:#edf5ff; }
+    .query-empty { display:block; width:100%; padding:54px 16px; color:#526176; text-align:center; font-size:14px; }
+    @media (max-width:1250px) { .query-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .query-field.wide { grid-column:span 2; } }
+    @media (max-width:1000px) { .query-grid { grid-template-columns:1fr; } .query-field.wide { grid-column:span 1; } }
+    /* Align query, table and buttons with logistics-demand */
+    :root {
+      --primary:#0065d9; --primary-hover:#0a73eb; --primary-soft:#e7f1ff; --primary-line:#9fc7f7;
+      --page:#edeff2; --text:#23262e; --muted:#686f80; --muted-2:#9aa1af;
+      --line:#e9edf2; --line-dark:#dfe4eb; --field:#f2f3f5; --danger:#e33b3b;
+      --radius:6px; --shadow:0 1px 2px rgba(18,26,42,.025);
+      --detail-blue:#0065d9; --detail-blue-deep:#0a73eb; --detail-line:#e9edf2; --detail-ink:#23262e; --detail-muted:#686f80;
+    }
+    body { color:var(--text); background:var(--page); font-family:"Helvetica Neue",Helvetica,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif; font-size:14px; line-height:1.45; }
+    .detail-scroll { padding:12px 12px 0 8px; background:var(--page); }
+    .list-page { padding-bottom:16px; }
+    .query-card, .table-card { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .query-card { margin-bottom:8px; }
+    .query-head { height:50px; padding:0 20px; border-bottom:1px solid var(--line); }
+    .query-title { gap:8px; padding:0; border:0; background:transparent; color:var(--text); font-size:13px; font-weight:600; cursor:pointer; outline:none; }
+    .query-title:focus-visible { border-radius:3px; box-shadow:0 0 0 2px rgba(0,101,217,.16); }
+    .query-caret { width:12px; height:12px; display:grid; place-items:center; border:0; color:#4d5460; font-size:11px; transition:.15s; }
+    .query-title[aria-expanded="true"] .query-caret { transform:rotate(180deg); }
+    .query-caret::before { content:"▼"; }
+    .query-actions { gap:10px; }
+    .btn { height:32px; padding:0 15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid #d7dce5; border-radius:6px; background:#fff; color:#424a57; font-size:14px; white-space:nowrap; transition:.15s; cursor:pointer; }
+    .btn:hover:not(:disabled) { border-color:var(--primary-line); color:var(--primary); }
+    .btn.primary { color:#fff; border-color:#0a64f5; background:#0a64f5; }
+    .btn.primary:hover:not(:disabled) { color:#fff; border-color:#095bd6; background:#095bd6; }
+    .btn.outline-primary { color:var(--primary); border-color:var(--primary); background:#fff; }
+    .btn.soft-primary { color:var(--primary); border-color:#c8ddff; background:#f5f8ff; }
+    .btn:disabled { color:#c5cad3; border-color:#e8ebf0; background:#f8f9fb; cursor:not-allowed; }
+    .query-body { padding:12px 20px 8px; }
+    .query-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px 24px; }
+    .query-field.wide { grid-column:span 2; }
+    .query-field label { margin-bottom:6px; color:var(--muted); font-size:12px; line-height:18px; }
+    .query-field input, .query-field select { height:38px; padding:0 12px; border:1px solid var(--line-dark); border-radius:5px; color:var(--text); background:#fff; font-size:13px; }
+    .query-field input:focus, .query-field select:focus { outline:none; border-color:var(--primary); background:#fff; box-shadow:0 0 0 2px rgba(0,101,217,.08); }
+    .query-field input::placeholder { color:#a8aeb9; }
+    .query-field select { background-color:#fff; }
+    .date-range { gap:8px; }
+    .date-range input { flex:1; }
+    .table-card { display:flex; flex-direction:column; min-height:600px; overflow:hidden; }
+    .status-tabs { height:50px; gap:0; padding:0 20px; overflow-x:auto; border-bottom:1px solid var(--line); }
+    .status-tab { position:relative; height:50px; min-width:auto; padding:0 14px; border:0; border-radius:0; color:#475569; background:transparent; font-size:12px; font-weight:500; }
+    .status-tab:hover { color:var(--primary); background:transparent; }
+    .status-tab.active { color:#2563eb; border:0; background:transparent; font-weight:600; }
+    .status-tab.active::after { content:""; position:absolute; left:10px; right:10px; bottom:0; height:2px; border-radius:2px; background:#2563eb; }
+    .status-spacer { flex:1; }
+    .bulk-actions { display:flex; align-items:center; gap:10px; padding-left:12px; white-space:nowrap; }
+    .bulk-actions .btn { height:30px; padding:0 11px; font-size:12px; border-radius:6px; }
+    .table-scroll { flex:1; min-height:0; max-height:none; overflow:auto; }
+    .order-table { font-size:14px; }
+    .order-table thead th { height:42px; padding:0 14px; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; color:#64748b; background:#f8fafc; font-size:12px; font-weight:600; }
+    .order-table tbody td { height:56px; padding:0 14px; border-right:1px solid #eef2f7; border-bottom:1px solid #eef2f7; color:#303641; background:#fff; font-size:13px; }
+    .order-table tbody tr:nth-child(even) td { background:#fbfcfe; }
+    .order-table tbody tr:hover td { background:#f8fbff; }
+    .col-check { width:52px; min-width:52px; }
+    .sticky-select, .sticky-order, .sticky-consignment { position:static; left:auto; box-shadow:none; background:inherit; }
+    .sticky-action { position:sticky; right:0; z-index:3; background:#fff !important; box-shadow:-6px 0 10px rgba(31,40,55,.035); }
+    .order-table thead .sticky-action { z-index:5; background:#f8f9fa !important; }
+    .order-table tbody tr:nth-child(even) .sticky-action { background:#fafbfc !important; }
+    .order-table tbody tr:hover .sticky-action { background:#f5f9ff !important; }
+    .row-action { height:auto; padding:0; border:0; color:var(--primary); background:transparent; font-size:12px; }
+    .row-action:hover { background:transparent; color:var(--primary-hover); text-decoration:underline; }
+    .order-table .row-action { height:26px; display:inline-flex; align-items:center; padding:0 7px; border:1px solid #cfe0ff; border-radius:4px; color:#2563eb; background:#f8fbff; font-size:11px; line-height:24px; text-decoration:none; white-space:nowrap; }
+    .order-table .row-action:hover { border-color:#9fc4ff; color:#1d4ed8; background:#edf5ff; text-decoration:none; }
+    .pager { height:50px; display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:0 20px; color:#555d6b; border-top:1px solid var(--line); background:#fff; font-size:12px; }
+    .pager button { min-width:28px; height:28px; padding:0 6px; border:1px solid transparent; border-radius:4px; color:#46505e; background:#fff; }
+    .pager button.active { color:var(--primary); border-color:var(--primary); }
+    .pager select { height:28px; padding:0 8px; border:1px solid #e1e5eb; border-radius:4px; color:#4f5765; background:#fff; }
+    .query-empty { padding:40px 12px; color:#9aa1ad; font-size:14px; }
+    .app-shell { grid-template-columns:minmax(0,1fr); }
+    /* Embedded mode for index.html */
+    html.list-embedded body { min-width:0; }
+    html.list-embedded .app-shell { grid-template-columns:minmax(0,1fr); }
+    html.list-embedded .sidebar,
+    html.list-embedded .topbar { display:none; }
+    html.list-embedded .workspace { height:100vh; width:100%; }
+    html.list-embedded .detail-scroll { height:100vh; padding:12px 12px 0 8px; }
+  </style>
+  <script>if (new URLSearchParams(window.location.search).get("embed") === "1") document.documentElement.classList.add("list-embedded");</script>
+  <link rel="stylesheet" href="../assets/design-system.css">
+  <link rel="stylesheet" href="../assets/ui-state.css">
+  <link rel="stylesheet" href="../assets/accessibility.css">
+  <link rel="stylesheet" href="../assets/customer-order-logistics.css">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <style id="order-list-pagination-style">
+    .detail-scroll { display:flex; flex-direction:column; overflow:hidden; }
+    .detail-scroll > .list-page { width:100%; min-height:0; flex:1 1 auto; display:flex; flex-direction:column; padding-bottom:12px; }
+    .list-page > .query-card { flex:0 0 auto; }
+    #orderTableHost { min-height:0; flex:1 1 auto; }
+    #orderTableHost .table-scroll { flex:1 1 auto; min-height:0; max-height:none; overflow:auto; }
+    .pager-summary { color:#64748b; }
+    .pager-pages { display:flex; align-items:center; gap:4px; }
+  </style>  <style id="order-version-style">
+    .order-table tbody tr.has-new-version td { background:#fff8e6 !important; }
+    .order-table tbody tr.has-new-version:hover td { background:#fff3cf !important; }
+    .order-table tbody tr.has-new-version .sticky-select,
+    .order-table tbody tr.has-new-version .sticky-order { background:#fff8e6 !important; }
+    .col-version { width:72px; min-width:72px; text-align:center; font-variant-numeric:tabular-nums; }
+    .new-version-drawer { width:min(1120px,calc(100vw - 48px)); }
+    .new-version-drawer .merge-drawer-body { padding:16px 18px 20px; background:#fff; }
+    .new-version-drawer-caption { display:block; margin-top:3px; color:#7b8798; font-size:11px; line-height:1.45; }
+    .new-version-help { position:relative; display:inline-grid; width:16px; height:16px; margin-left:5px; place-items:center; border:1px solid #b8c8dc; border-radius:50%; color:#64748b; background:#fff; font-size:10px; font-weight:700; line-height:1; cursor:help; vertical-align:1px; }
+    .new-version-help::after { position:absolute; z-index:20; top:calc(100% + 7px); left:-6px; width:min(360px,calc(100vw - 64px)); padding:9px 11px; border:1px solid #d6e1ef; border-radius:6px; color:#334155; background:#fff; box-shadow:0 8px 22px rgba(15,23,42,.14); content:attr(data-tooltip); font-size:11px; font-weight:400; line-height:1.6; opacity:0; pointer-events:none; transform:translateY(-2px); transition:opacity .14s ease,transform .14s ease; visibility:hidden; white-space:normal; }
+    .new-version-help:hover::after,
+    .new-version-help:focus-visible::after { opacity:1; transform:translateY(0); visibility:visible; }
+    .new-version-compare-section { margin:0 0 18px; }
+    .new-version-compare-section:last-child { margin-bottom:0; }
+    .new-version-compare-title { margin:0 0 8px; color:#344054; font-size:12px; font-weight:700; line-height:1.5; }
+    .new-version-table-wrap { overflow:auto; border:1px solid #dfe6ef; border-radius:7px; background:#fff; }
+    .new-version-compare-table { width:100%; min-width:720px; border-collapse:collapse; table-layout:fixed; font-size:12px; }
+    .new-version-compare-table th,
+    .new-version-compare-table td { padding:10px 12px; border-bottom:1px solid #eef2f7; text-align:left; vertical-align:top; line-height:1.55; }
+    .new-version-compare-table th { color:#64748b; background:#f8fafc; font-size:11px; font-weight:600; white-space:nowrap; }
+    .new-version-compare-table tbody tr:last-child td { border-bottom:0; }
+    .new-version-compare-table tbody td:first-child { color:#40536a; font-weight:600; }
+    .new-version-compare-table tbody td:last-child { color:#1f2937; font-weight:600; }
+    .new-version-compare-table .field-col { width:27%; }
+    .new-version-compare-table tr.is-new-version td { background:#effcf5; }
+    .new-version-product-table { min-width:920px; }
+    .new-version-product-table th:nth-child(1) { width:104px; }
+    .new-version-product-table th:nth-child(2) { width:170px; }
+    .new-version-product-table th:nth-child(3) { width:130px; }
+    .new-version-product-table th:nth-child(4) { width:150px; }
+    .new-version-product-table th:nth-child(5) { width:190px; }
+    .new-version-product-table th:nth-child(6) { width:180px; }
+    .new-version-version-chip { display:inline-flex; align-items:center; height:22px; padding:0 7px; border:1px solid #cfe0ff; border-radius:4px; color:#2563eb; background:#f3f7ff; font-size:11px; font-weight:600; white-space:nowrap; }
+    .new-version-change-tag { display:inline-flex; align-items:center; height:20px; margin-top:5px; padding:0 6px; border:1px solid; border-radius:4px; font-size:10px; font-weight:600; line-height:1; }
+    .new-version-change-tag.is-before { color:#a16207; border-color:#f1d48b; background:#fff8dd; }
+    .new-version-change-tag.is-changed { color:#c2410c; border-color:#fdba74; background:#fff3e8; }
+    .new-version-change-tag.is-added { color:#047857; border-color:#a7dfc6; background:#ecfdf5; }
+    .new-version-change-tag.is-removed { color:#b42318; border-color:#f5b7b1; background:#fff1f0; }
+    .new-version-product-name { color:#243244; font-weight:650; }
+    .new-version-product-muted { display:block; margin-top:2px; color:#7b8798; font-size:11px; font-weight:400; }
+    .new-version-product-strong { color:#1f2937; font-weight:650; }
+    .new-version-drawer-foot { display:flex; justify-content:flex-end; }
+    .new-version-drawer-foot .btn { min-width:88px; }
+  </style></head>
+<body>
+<h1 class="sr-only">客户订单列表</h1>
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="p-logo" viewBox="0 0 24 24"><path d="m12 2.7 8 4.2v9.8l-8 4.6-8-4.6V6.9l8-4.2Z"/><path d="m4.4 7 7.6 4 7.6-4M12 11v9.7"/></symbol>
+    <symbol id="p-order" viewBox="0 0 24 24"><path d="M7 4.5h10a2 2 0 0 1 2 2v13H5v-13a2 2 0 0 1 2-2Z"/><path d="M9 4V2.8h6V4M8.5 9h7M8.5 13h7M8.5 17h4"/></symbol>
+    <symbol id="p-demand" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h5M9.5 15.5h5"/></symbol>
+    <symbol id="p-contract" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z"/><path d="M9 3.5v3h6v-3M9 11h6M9 15h3.5"/></symbol>
+    <symbol id="p-truck" viewBox="0 0 24 24"><path d="M3.5 6.5h10v10h-10zM13.5 10h3l3 3v3.5h-6z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></symbol>
+    <symbol id="p-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-6M4.5 11.5v6c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-6"/></symbol>
+    <symbol id="p-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.2v-2.4l-2-.7-.6-1.5 1-1.9-1.7-1.7-1.9 1-1.5-.6-.7-2H9.2l-.7 2-1.5.6-1.9-1-1.7 1.7 1 1.9-.6 1.5-2 .7v2.4l2 .7.6 1.5-1 1.9 1.7 1.7 1.9-1 1.5.6.7 2h2.4l.7-2 1.5-.6 1.9 1 1.7-1.7-1-1.9.6-1.5z"/></symbol>
+    <symbol id="p-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="p-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M18.2 9A7 7 0 0 0 6.5 6.3L4 9m2 6a7 7 0 0 0 11.5 2.7L20 15"/></symbol>
+    <symbol id="p-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6H5V6h6"/></symbol>
+    <symbol id="p-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5M12 7.5h.01"/></symbol>
+    <symbol id="p-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="p-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="p-link" viewBox="0 0 24 24"><path d="m9.2 14.8 5.6-5.6M7.5 16.5l-1.1 1.1a3.3 3.3 0 0 1-4.7-4.7l3-3a3.3 3.3 0 0 1 4.7 0M16.5 7.5l1.1-1.1a3.3 3.3 0 0 1 4.7 4.7l-3 3a3.3 3.3 0 0 1-4.7 0"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <section class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb-wrap">
+          <div class="oms-tabs">
+            <span class="oms-home">首页</span>
+            <span class="oms-tab">客户订单列表<button type="button" aria-label="关闭客户订单列表标签页"><svg><use href="#p-close"/></svg></button></span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button" type="button" title="刷新" aria-label="刷新"><svg><use href="#p-refresh"/></svg></button>
+          <button class="icon-button" type="button" title="在新窗口打开" aria-label="在新窗口打开"><svg><use href="#p-external"/></svg></button>
+          <span class="topbar-divider"></span>
+          <div class="user-chip"><span class="avatar">鲤</span><span class="user-copy"><strong>鲤鱼旗</strong><small>物流运营</small></span></div>
+        </div>      </header>
+
+            <main class="detail-scroll">
+        <div class="list-page">
+          <section class="query-card" aria-label="查询条件">
+            <div class="query-head">
+              <button class="query-title" id="queryToggle" type="button" aria-expanded="false" aria-controls="queryBody"><span class="query-caret"></span>查询条件</button>
+              <div class="query-actions">
+                <button class="btn soft-primary" id="moreQueryBtn" type="button" data-filter-toggle>查看更多</button>
+                <button class="btn soft-primary" id="resetQueryBtn" type="button">重置</button>
+                <button class="btn primary" id="submitQueryBtn" type="button">查询</button>
+                <button class="btn soft-primary" id="columnSettingBtn" type="button">列</button>
+              </div>
+            </div>
+            <div class="query-body" id="queryBody">
+              <div class="query-grid">
+                <div class="query-field"><label for="queryOrderNo">客户订单编号</label><input id="queryOrderNo" type="text" placeholder="请输入"></div>
+
+                <div class="query-field"><label for="queryCustomer">客户</label><select id="queryCustomer"><option value="">请选择</option><option>青岛绿洲园花生食品有限公司</option><option>中国重汽集团</option><option>中国宝武钢铁集团有限公司</option><option>浙江吉利控股集团</option><option>厦门象屿股份有限公司</option></select></div>
+                <div class="query-field"><label for="queryCustomerType">客户类型</label><select id="queryCustomerType"><option value="">请选择</option><option>内部客户</option><option>外部客户</option><option>同行客户</option></select></div>
+                <div class="query-field"><label for="queryConsignmentNo">客户单号</label><input id="queryConsignmentNo" type="text" placeholder="请输入"></div>
+                <div class="query-field"><label for="queryBusinessType">业务类型</label><select id="queryBusinessType"><option value="">请选择</option><option>出口</option><option>进口</option><option>转口</option><option>内贸</option><option>境外内贸</option></select></div>
+                <div class="query-field"><label for="queryServiceScope">服务范围</label><select id="queryServiceScope"><option value="">请选择</option><option>运输</option><option>报关</option><option>仓储</option></select></div>
+                <div class="query-field advanced-field"><label for="queryOrderCreationMethod">订单创建方式</label><select id="queryOrderCreationMethod"><option value="">请选择</option><option>客户需求单</option><option>手动创建</option><option>外系统接入</option></select></div>
+                <div class="query-field advanced-field"><label for="queryCreationSourceNo">创建来源单号</label><input id="queryCreationSourceNo" type="text" placeholder="请输入"></div>
+                <div class="query-field advanced-field"><label for="querySourceType">来源类型</label><select id="querySourceType"><option value="">请选择</option><option>服务要求</option><option>客户订单</option><option>外系统同步</option></select></div>
+                <div class="query-field advanced-field"><label for="queryHasNewVersion">是否存在新版本</label><select id="queryHasNewVersion"><option value="">请选择</option><option>是</option><option>否</option></select></div>
+                <div class="query-field advanced-field"><label for="queryArrangeStatus">安排状态</label><select id="queryArrangeStatus"><option value="">请选择</option><option>待安排</option><option>部分安排</option><option>已安排</option></select></div>
+                <!-- 确认状态筛选项本期删除 -->
+                <div class="query-field advanced-field"><label for="queryCrmContractNo">CRM合同号</label><input id="queryCrmContractNo" type="text" placeholder="请输入"></div>
+                <div class="query-field advanced-field"><label for="queryContractStatus">合同状态</label><select id="queryContractStatus"><option value="">请选择</option><option>未创建</option><option>未生成</option><option>创建</option><option>待审</option><option>待签约</option><option>签约中</option><option>已生效</option></select></div>
+                <div class="query-field advanced-field"><label for="queryTransportType">运输类型</label><select id="queryTransportType"><option value="">请选择</option><option>汽运</option><option>水运</option><option>空运</option></select></div>
+                <div class="query-field advanced-field"><label for="queryShippingType">航运类型</label><select id="queryShippingType"><option value="">请选择</option><option>内贸水运</option><option>国际航运</option></select></div>
+                <div class="query-field advanced-field"><label for="queryShipmentMode">装运方式</label><select id="queryShipmentMode"><option value="">请选择</option><option>散货</option><option>集装箱</option><option>件杂货</option></select></div>
+                <div class="query-field advanced-field"><label for="queryTradeContractNo">贸易合同号</label><input id="queryTradeContractNo" type="text" placeholder="请输入"></div>
+                <div class="query-field advanced-field"><label for="queryLogisticsProject">物流项目</label><input id="queryLogisticsProject" type="text" placeholder="请输入项目名称或项目号"></div>
+                <div class="query-field advanced-field"><label for="querySalesCompany">业务员公司</label><select id="querySalesCompany"><option value="">请选择</option><option>厦门建发物流有限公司</option><option>供应链物流科技</option></select></div>
+                <div class="query-field advanced-field"><label for="querySalesDept">业务员部门</label><select id="querySalesDept"><option value="">请选择</option><option>物流运营部</option><option>件杂部</option><option>单证客服部</option></select></div>
+                <div class="query-field advanced-field"><label for="querySalesperson">业务员</label><select id="querySalesperson"><option value="">请选择</option><option>鲤鱼旗</option><option>庄巧玲</option><option>刘婷</option></select></div>
+                <div class="query-field advanced-field"><label for="queryCreator">创建人</label><select id="queryCreator"><option value="">请选择</option><option>鲤鱼旗</option><option>庄巧玲</option><option>刘婷</option></select></div>
+                <div class="query-field advanced-field"><label>创建时间范围</label><div class="date-range"><input type="date" aria-label="创建开始日期"><span>-</span><input type="date" aria-label="创建结束日期"></div></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="table-card ui-table-state-host" id="orderTableHost" aria-label="客户订单列表">
+            <div class="status-tabs" role="tablist" aria-label="订单状态">
+              <button class="status-tab active" type="button" data-status="all">全部(14)</button>
+              <button class="status-tab" type="button" data-status="created">创建(1)</button>
+              <button class="status-tab" type="button" data-status="audit">待审核(1)</button>
+              <button class="status-tab" type="button" data-status="rejected">驳回(1)</button>
+              <button class="status-tab" type="button" data-status="pending">待履约(3)</button>
+              <button class="status-tab" type="button" data-status="running">履约中(4)</button>
+              <button class="status-tab" type="button" data-status="completed">已完结(2)</button>
+              <button class="status-tab" type="button" data-status="voided">已取消(2)</button>
+              <div class="status-spacer"></div>
+              <div class="bulk-actions">
+                <button class="btn soft-primary action-requires-selection" id="mergeSplitOrdersBtn" type="button" disabled>合并/拆分订单</button>
+                <button class="btn outline-primary action-requires-selection" type="button" disabled>取消订单</button>
+                <button class="btn soft-primary action-requires-selection" type="button" disabled>复制订单</button>
+                <button class="btn primary action-requires-selection" type="button" disabled>完结订单</button>
+                <button class="btn outline-primary action-requires-selection" type="button" disabled>取消完结</button>
+                <button class="btn primary" id="newOrderBtn" type="button">新增订单</button>
+                <button class="btn soft-primary" id="exportOrdersBtn" type="button">导出</button>
+              </div>
+            </div>
+            <div class="table-scroll" id="tableScroll">
+              <table class="order-table" id="orderTable">
+                <thead>
+                  <tr>
+                    <th class="col-check sticky-select"><input type="checkbox" id="selectAll" aria-label="全选"></th>
+                    <th class="col-order sticky-order">客户订单编号<span class="sort">↕</span></th>
+                    <th class="col-version">版本号</th>
+                    <th class="col-status">订单状态<span class="sort">↕</span></th>
+                    <th class="col-confirm">客户确认状态<span class="sort">↕</span></th>
+                    <th class="col-customer">客户<span class="sort">↕</span></th>
+                    <th class="col-consignment">客户单号<span class="sort">↕</span></th>
+                    <th class="col-product">商品名称<span class="sort">↕</span></th>
+                    <th class="col-qty num">订单总数量<span class="sort">↕</span></th>
+                    <th class="col-progress">履约进度<span class="sort">↕</span></th>
+                    <th class="col-arrange">安排进度<span class="sort">↕</span></th>
+                    <th class="col-route">服务要求<span class="sort">↕</span></th>
+                    <th class="col-short">业务类型<span class="sort">↕</span></th>
+                    <th class="col-scope">服务范围<span class="sort">↕</span></th>
+                    <th class="col-contract">合同状态<span class="sort">↕</span></th><th class="col-crm-contract-no">CRM合同号<span class="sort">↕</span></th><th class="col-crm-contract-version">CRM合同版本<span class="sort">↕</span></th>
+                    <th class="col-person">业务员<span class="sort">↕</span></th>
+                    <th class="col-company">公司<span class="sort">↕</span></th>
+                    <th class="col-department">部门<span class="sort">↕</span></th>
+                    <th class="col-created">创建信息<span class="sort">↕</span></th>
+                    <th class="col-person">修改人<span class="sort">↕</span></th>
+                    <th class="col-time">修改时间<span class="sort">↕</span></th>
+                    <th class="col-source">订单创建方式<span class="sort">↕</span></th>
+                    <th class="col-source col-source-no">创建来源单号<span class="sort">↕</span></th>
+                    <th class="col-action">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="order-row" data-arrange-status="已安排" data-status="completed" data-order="FCO202610250012" data-customer-type="外部客户" data-project="XM2026-0018" data-consignment="2102960111223344556" data-order-status="已完结" data-contract-status="已生效" data-origin="青岛港件杂货码头" data-destination="东非蒙巴萨港" data-transport-type="水运" data-load-type="件杂货" data-scheduled="200 台" data-unscheduled="0 台" data-creator="庄巧玲" data-created-at="2026-10-25 09:10" data-modified-by="庄巧玲" data-modified-at="2026-11-23 17:20"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610250012"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610250012&from=customer-order-list">FCO202610250012</a></td><td class="col-status"><span class="status-pill completed">已完结</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">中国重汽集团</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2102960111223344556">2102960111223344556</span></td><td class="col-product">重卡卡车</td><td class="col-qty num">200 台</td><td class="col-progress" title="已履约 / 总计">200 台 / 200 台</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港件杂货码头 → 东非蒙巴萨港</span><span class="route-mode">水运 · 件杂货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">庄巧玲</td><td class="col-company">厦门建发亚投新能源物流有限公司</td><td class="col-department">件杂部</td><td class="col-created"><div class="creator-info-cell"><span>庄巧玲</span><small>2026-10-25 09:10</small></div></td><td class="col-person">庄巧玲</td><td class="col-time">2026-11-23 17:20</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610250012&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610250012 的合同">查看合同</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="已安排" data-status="completed" data-order="FCO202610210008" data-customer-type="外部客户" data-project="" data-consignment="2102944777811200334" data-order-status="已完结" data-contract-status="已生效" data-origin="Port Hedland" data-destination="舟山鼠浪湖" data-transport-type="水运" data-load-type="散货" data-scheduled="8.50 万吨" data-unscheduled="0 万吨" data-creator="刘婷" data-created-at="2026-10-21 08:36" data-modified-by="刘婷" data-modified-at="2026-11-22 10:05"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610210008"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610210008&from=customer-order-list">FCO202610210008</a></td><td class="col-status"><span class="status-pill completed">已完结</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">中国宝武钢铁集团有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2102944777811200334">2102944777811200334</span></td><td class="col-product">PB粉矿</td><td class="col-qty num">8.50 万吨</td><td class="col-progress" title="已履约 / 总计">8.50 万吨 / 8.50 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">Port Hedland → 舟山鼠浪湖</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">进口</td><td class="col-scope">报关清关</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">刘婷</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">单证客服部</td><td class="col-created"><div class="creator-info-cell"><span>刘婷</span><small>2026-10-21 08:36</small></div></td><td class="col-person">刘婷</td><td class="col-time">2026-11-22 10:05</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610210008&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610210008 的合同">查看合同</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="voided" data-order="FCO202610200006" data-customer-type="外部客户" data-project="XM2026-0009" data-consignment="CT-2026-1021-02" data-order-status="已取消" data-contract-status="已生效" data-origin="宁波梅山港" data-destination="比利时安特卫普" data-transport-type="水运" data-load-type="集装箱" data-scheduled="0 台" data-unscheduled="120 台" data-creator="鲤鱼旗" data-created-at="2026-10-20 14:02" data-modified-by="鲤鱼旗" data-modified-at="2026-11-21 15:40"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610200006"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610200006&from=customer-order-list">FCO202610200006</a></td><td class="col-status"><span class="status-pill voided">已取消</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">浙江吉利控股集团</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="CT-2026-1021-02">CT-2026-1021-02</span></td><td class="col-product">新能源整车</td><td class="col-qty num">120 台</td><td class="col-progress" title="已履约 / 总计">0 台 / 120 台</td><td class="col-route"><div class="route-cell"><span class="route-path">宁波梅山港 → 比利时安特卫普</span><span class="route-mode">水运 · 集装箱</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-20 14:02</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-11-21 15:40</td><td class="col-action"><div class="row-actions"><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610200006 的合同">查看合同</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="voided" data-order="FCO202610180002" data-customer-type="同行客户" data-project="" data-consignment="" data-order-status="已取消" data-contract-status="" data-origin="厦门港" data-destination="胡志明港" data-transport-type="水运" data-load-type="散货" data-scheduled="0 万吨" data-unscheduled="0.90 万吨" data-creator="庄巧玲" data-created-at="2026-10-18 09:48" data-modified-by="庄巧玲" data-modified-at="2026-11-20 11:12"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610180002"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610180002&from=customer-order-list">FCO202610180002</a></td><td class="col-status"><span class="status-pill voided">已取消</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">厦门象屿股份有限公司</td><td class="col-consignment customer-consignment-cell"><span class="empty-dash">--</span></td><td class="col-product">钢材</td><td class="col-qty num">0.90 万吨</td><td class="col-progress" title="已履约 / 总计">0 万吨 / 0.90 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">厦门港 → 胡志明港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="empty-dash">--</span></td><td class="col-person">庄巧玲</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">件杂部</td><td class="col-created"><div class="creator-info-cell"><span>庄巧玲</span><small>2026-10-18 09:48</small></div></td><td class="col-person">庄巧玲</td><td class="col-time">2026-11-20 11:12</td><td class="col-action"><div class="row-actions"><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610180002 的合同">查看合同</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="已安排" data-status="running" data-order="CO-20260904-BREAKBULK" data-customer-type="外部客户" data-project="XM2026-0018" data-consignment="" data-order-status="履约中" data-contract-status="已生效" data-origin="青岛港件杂货码头" data-destination="东非蒙巴萨港" data-transport-type="水运" data-load-type="件杂货" data-scheduled="300 台" data-unscheduled="0 台" data-creator="庄巧玲" data-created-at="2026-10-28 09:20" data-modified-by="庄巧玲" data-modified-at="2026-11-01 14:30"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 CO-20260904-BREAKBULK"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=CO-20260904-BREAKBULK&from=customer-order-list">CO-20260904-BREAKBULK</a></td><td class="col-status"><span class="status-pill running">履约中</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">中国重汽集团</td><td class="col-consignment customer-consignment-cell"><span class="empty-dash">--</span></td><td class="col-product">重卡卡车</td><td class="col-qty num">300 台</td><td class="col-progress" title="已履约 / 总计">300 台 / 300 台</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港件杂货码头 → 东非蒙巴萨港</span><span class="route-mode">水运 · 件杂货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">庄巧玲</td><td class="col-company">厦门建发亚投新能源物流有限公司</td><td class="col-department">件杂部</td><td class="col-created"><div class="creator-info-cell"><span>庄巧玲</span><small>2026-10-28 09:20</small></div></td><td class="col-person">庄巧玲</td><td class="col-time">2026-11-01 14:30</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=CO-20260904-BREAKBULK&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 CO-20260904-BREAKBULK 的合同">查看合同</button><button type="button" data-toast="完结客户订单 CO-20260904-BREAKBULK">完结</button><button type="button" data-toast="作废客户订单 CO-20260904-BREAKBULK">作废</button></div></div></td></tr>                  <tr class="order-row" data-arrange-status="已安排" data-status="running" data-order="FCO202610270010" data-customer-type="外部客户" data-project="" data-consignment="2102957467694845952" data-order-status="履约中" data-contract-status="已生效" data-origin="上官栗子四果汤(文化宫店)" data-destination="厦门港" data-transport-type="水运" data-load-type="散货" data-scheduled="10 吨" data-unscheduled="0 吨" data-creator="鲤鱼旗" data-created-at="2026-10-27 09:42" data-modified-by="鲤鱼旗" data-modified-at="2026-10-27 09:42"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270010"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270010&from=customer-order-list">FCO202610270010</a></td><td class="col-status"><span class="status-pill running">履约中</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">青岛绿洲园花生食品有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2102957467694845952">2102957467694845952</span></td><td class="col-product">玉米</td><td class="col-qty num">10 吨</td><td class="col-progress" title="已履约 / 总计">10 吨 / 10 吨</td><td class="col-route"><div class="route-cell"><span class="route-path">上官栗子四果汤(文化宫店) → 厦门港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-27 09:42</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-10-27 09:42</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270010&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610270010 的合同">查看合同</button><button type="button" data-toast="完结客户订单 FCO202610270010">完结</button><button type="button" data-toast="作废客户订单 FCO202610270010">作废</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="已安排" data-status="running" data-order="FCO202610270009" data-customer-type="外部客户" data-project="" data-consignment="2102960421436968960" data-order-status="履约中" data-contract-status="已生效" data-origin="上官栗子四果汤(文化宫店)" data-destination="厦门港" data-transport-type="水运" data-load-type="散货" data-scheduled="10 吨" data-unscheduled="0 吨" data-creator="鲤鱼旗" data-created-at="2026-10-27 09:35" data-modified-by="鲤鱼旗" data-modified-at="2026-10-27 09:35"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270009"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270009&from=customer-order-list">FCO202610270009</a></td><td class="col-status"><span class="status-pill running">履约中</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">青岛绿洲园花生食品有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2102960421436968960">2102960421436968960</span></td><td class="col-product">玉米</td><td class="col-qty num">10 吨</td><td class="col-progress" title="已履约 / 总计">10 吨 / 10 吨</td><td class="col-route"><div class="route-cell"><span class="route-path">上官栗子四果汤(文化宫店) → 厦门港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">出口</td><td class="col-scope">仓储</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-27 09:35</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-10-27 09:35</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270009&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610270009 的合同">查看合同</button><button type="button" data-toast="完结客户订单 FCO202610270009">完结</button><button type="button" data-toast="作废客户订单 FCO202610270009">作废</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="pending" data-order="FCO202610270008" data-customer-type="外部客户" data-project="XM2026-0018" data-consignment="2102960975970095104 2102960975970095105" data-order-status="待安排" data-contract-status="" data-origin="青岛港" data-destination="上海港" data-transport-type="水运" data-load-type="件杂货" data-scheduled="0 台" data-unscheduled="300 台" data-creator="庄巧玲" data-created-at="2026-10-26 16:18" data-modified-by="庄巧玲" data-modified-at="2026-10-26 17:02"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270008"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270008&scenario=single-transport&from=customer-order-list">FCO202610270008</a></td><td class="col-status"><span class="status-pill pending">待安排</span></td><td class="col-confirm"><span class="confirm-status pending">待确认</span></td><td class="col-customer">中国重汽集团</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2102960975970095104, 2102960975970095105">2102960975970095104, 2102960975970095105</span></td><td class="col-product">重卡卡车</td><td class="col-qty num">300 台</td><td class="col-progress" title="已履约 / 总计">0 台 / 300 台</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港 → 上海港</span><span class="route-mode">水运 · 件杂货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="empty-dash">--</span></td><td class="col-person">庄巧玲</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">件杂部</td><td class="col-created"><div class="creator-info-cell"><span>庄巧玲</span><small>2026-10-26 16:18</small></div></td><td class="col-person">庄巧玲</td><td class="col-time">2026-10-26 17:02</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270008&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="created" data-order="FCO202610270007" data-customer-type="外部客户" data-project="" data-consignment="2104489744589164545" data-order-status="创建" data-contract-status="" data-origin="Port Hedland" data-destination="舟山鼠浪湖" data-transport-type="水运" data-load-type="散货" data-scheduled="0 万吨" data-unscheduled="8.50 万吨" data-creator="刘婷" data-created-at="2026-10-26 14:26" data-modified-by="刘婷" data-modified-at="2026-10-26 14:26"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270007"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270007&from=customer-order-list">FCO202610270007</a></td><td class="col-status"><span class="status-pill created">创建</span></td><td class="col-confirm"><span class="empty-dash">--</span></td><td class="col-customer">中国宝武钢铁集团有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2104489744589164545">2104489744589164545</span></td><td class="col-product">PB粉矿</td><td class="col-qty num">8.50 万吨</td><td class="col-progress" title="已履约 / 总计">0 万吨 / 8.50 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">Port Hedland → 舟山鼠浪湖</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">进口</td><td class="col-scope">报关清关</td><td class="col-contract"><span class="empty-dash">--</span></td><td class="col-person">刘婷</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">单证客服部</td><td class="col-created"><div class="creator-info-cell"><span>刘婷</span><small>2026-10-26 14:26</small></div></td><td class="col-person">刘婷</td><td class="col-time">2026-10-26 14:26</td><td class="col-action"><div class="row-actions"><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="打开 FCO202610270007 的版本维护">版本维护</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="audit" data-order="FCO202610270006" data-customer-type="外部客户" data-project="XM2026-0009" data-consignment="CT-2026-1027-01" data-order-status="待审核" data-contract-status="" data-origin="宁波梅山港" data-destination="比利时安特卫普" data-transport-type="水运" data-load-type="集装箱" data-scheduled="0 台" data-unscheduled="450 台" data-creator="鲤鱼旗" data-created-at="2026-10-25 11:20" data-modified-by="鲤鱼旗" data-modified-at="2026-10-25 11:20"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270006"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270006&from=customer-order-list">FCO202610270006</a></td><td class="col-status"><span class="status-pill created">待审核</span></td><td class="col-confirm"><span class="empty-dash">--</span></td><td class="col-customer">浙江吉利控股集团</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="CT-2026-1027-01">CT-2026-1027-01</span></td><td class="col-product">新能源整车</td><td class="col-qty num">450 台</td><td class="col-progress" title="已履约 / 总计">0 台 / 450 台</td><td class="col-route"><div class="route-cell"><span class="route-path">宁波梅山港 → 比利时安特卫普</span><span class="route-mode">水运 · 集装箱</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="empty-dash">--</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-25 11:20</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-10-25 11:20</td><td class="col-action"><div class="row-actions"></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="rejected" data-order="FCO202610270005" data-source-type="客户需求单" data-customer-type="同行客户" data-project="" data-consignment="" data-order-status="驳回" data-contract-status="" data-origin="厦门港" data-destination="胡志明港" data-transport-type="水运" data-load-type="散货" data-scheduled="0 万吨" data-unscheduled="1.20 万吨" data-creator="庄巧玲" data-created-at="2026-10-24 10:08" data-modified-by="庄巧玲" data-modified-at="2026-10-24 10:08"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270005"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270005&from=customer-order-list">FCO202610270005</a></td><td class="col-status"><span class="status-pill rejected">驳回</span></td><td class="col-confirm"><span class="empty-dash">--</span></td><td class="col-customer">厦门象屿股份有限公司</td><td class="col-consignment customer-consignment-cell"><span class="empty-dash">--</span></td><td class="col-product">钢材</td><td class="col-qty num">1.20 万吨</td><td class="col-progress" title="已履约 / 总计">0 万吨 / 1.20 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">厦门港 → 胡志明港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">出口</td><td class="col-scope">运输</td><td class="col-contract"><span class="empty-dash">--</span></td><td class="col-person">庄巧玲</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">件杂部</td><td class="col-created"><div class="creator-info-cell"><span>庄巧玲</span><small>2026-10-24 10:08</small></div></td><td class="col-person">庄巧玲</td><td class="col-time">2026-10-24 10:08</td><td class="col-action"><div class="row-actions"><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="打开 FCO202610270005 的版本维护">版本维护</button></div></div></td></tr>
+
+                  <tr class="order-row" data-arrange-status="未安排" data-status="pending" data-order="FCO202610270004" data-customer-type="内部客户" data-project="XM2026-0021" data-consignment="2103654897215401984" data-order-status="待安排" data-contract-status="待签约" data-origin="青岛港" data-destination="日照港" data-transport-type="水运" data-load-type="散货" data-scheduled="0 万吨" data-unscheduled="1.20 万吨" data-creator="梁露" data-created-at="2026-10-23 10:18" data-modified-by="梁露" data-modified-at="2026-10-23 10:18"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270004"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270004&from=customer-order-list">FCO202610270004</a></td><td class="col-status"><span class="status-pill pending">待安排</span></td><td class="col-confirm"><span class="confirm-status pending">待确认</span></td><td class="col-customer">山东港口国际贸易集团有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2103654897215401984">2103654897215401984</span></td><td class="col-product">进口纸浆</td><td class="col-qty num">1.20 万吨</td><td class="col-progress" title="已履约 / 总计">0 万吨 / 1.20 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港 → 日照港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">进口</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">待签约</span></td><td class="col-person">梁露</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>梁露</span><small>2026-10-23 10:18</small></div></td><td class="col-person">梁露</td><td class="col-time">2026-10-23 10:18</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270004&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610270004 的合同">查看合同</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="未安排" data-status="pending" data-order="FCO202610270003" data-customer-type="内部客户" data-project="" data-consignment="2103652106571845520" data-order-status="待安排" data-contract-status="签约中" data-origin="青岛港" data-destination="日照港" data-transport-type="水运" data-load-type="散货" data-scheduled="0 万吨" data-unscheduled="2.50 万吨" data-creator="鲤鱼旗" data-created-at="2026-10-22 15:46" data-modified-by="鲤鱼旗" data-modified-at="2026-10-22 16:20"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270003"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270003&from=customer-order-list">FCO202610270003</a></td><td class="col-status"><span class="status-pill pending">待安排</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">青岛港国际股份有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2103652106571845520">2103652106571845520</span></td><td class="col-product">铁矿石</td><td class="col-qty num">2.50 万吨</td><td class="col-progress" title="已履约 / 总计">0 万吨 / 2.50 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港 → 日照港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">内贸</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">签约中</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-22 15:46</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-10-22 16:20</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270003&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610270003 的合同">查看合同</button><button type="button" data-toast="完结客户订单 FCO202610270003">完结</button><button type="button" data-toast="作废客户订单 FCO202610270003">作废</button></div></div></td></tr>
+                  <tr class="order-row" data-arrange-status="部分安排" data-status="running" data-order="FCO202610270002" data-customer-type="内部客户" data-project="" data-consignment="2103652106571845527" data-order-status="履约中" data-contract-status="已生效" data-origin="青岛港" data-destination="日照港" data-transport-type="水运" data-load-type="散货" data-scheduled="0.80 万吨" data-unscheduled="1.70 万吨" data-creator="鲤鱼旗" data-created-at="2026-10-22 15:52" data-modified-by="鲤鱼旗" data-modified-at="2026-10-22 16:35"><td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 FCO202610270002"></td><td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=FCO202610270002&from=customer-order-list">FCO202610270002</a></td><td class="col-status"><span class="status-pill running">履约中</span></td><td class="col-confirm"><span class="confirm-status confirmed">已确认</span></td><td class="col-customer">青岛港国际股份有限公司</td><td class="col-consignment customer-consignment-cell"><span class="ref-no" title="2103652106571845527">2103652106571845527</span></td><td class="col-product">铁矿石</td><td class="col-qty num">2.50 万吨</td><td class="col-progress" title="已履约 / 总计">0.80 万吨 / 2.50 万吨</td><td class="col-route"><div class="route-cell"><span class="route-path">青岛港 → 日照港</span><span class="route-mode">水运 · 散货</span></div></td><td class="col-short">内贸</td><td class="col-scope">运输</td><td class="col-contract"><span class="contract-status">已生效</span></td><td class="col-person">鲤鱼旗</td><td class="col-company">厦门建发物流有限公司</td><td class="col-department">物流运营部</td><td class="col-created"><div class="creator-info-cell"><span>鲤鱼旗</span><small>2026-10-22 15:52</small></div></td><td class="col-person">鲤鱼旗</td><td class="col-time">2026-10-22 16:35</td><td class="col-action"><div class="row-actions"><a class="row-action row-action-link" href="customer-order-detail-prototype.html?no=FCO202610270002&from=customer-order-list&view=feedback" data-order-detail-link>履约跟踪</a><button class="row-action row-more-trigger" type="button" data-row-more>更多</button><div class="row-more-source" hidden><button type="button" data-toast="查看 FCO202610270002 的合同">查看合同</button><button type="button" data-toast="完结客户订单 FCO202610270002">完结</button><button type="button" data-toast="作废客户订单 FCO202610270002">作废</button></div></div></td></tr>
+                </tbody>
+              </table>
+                <div id="queryEmptyState" class="query-empty" hidden role="status" aria-live="polite">未找到匹配的客户订单，请调整查询条件后重试。</div>
+              </div>
+              <div class="pager"><span id="resultCount" aria-live="polite">共 15 条</span><span class="pager-summary" id="pageSummary">第 1 / 2 页</span><div class="pager-pages" id="pagerPages"></div><button id="prevPageBtn" type="button">上一页</button><button id="nextPageBtn" type="button">下一页</button><select id="pageSizeSelect" aria-label="每页条数"><option value="10" selected>10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option></select></div>
+          </section>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="row-action-menu" id="rowActionMenu" hidden></div>
+
+  <div class="merge-drawer-backdrop" id="mergeSplitDrawer" hidden>
+    <aside class="merge-drawer" role="dialog" aria-modal="true" aria-labelledby="mergeDrawerTitle">
+      <header class="merge-drawer-head">
+        <div class="merge-drawer-title-wrap">
+          <span class="merge-drawer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 7v10L12 21l7.5-4V7z"/><path d="m4.8 7.2 7.2 4 7.2-4M12 11.2V21"/></svg></span>
+          <div><h2 class="merge-drawer-title" id="mergeDrawerTitle">已选服务要求（<span id="mergeSelectedCount">0</span>）</h2></div>
+        </div>
+        <button class="merge-drawer-close" id="mergeDrawerClose" type="button" aria-label="关闭合并拆分">×</button>
+      </header>
+      <div class="merge-drawer-body" id="mergeDrawerBody"></div>
+      <footer class="merge-drawer-foot">
+        <div class="merge-summary"><span class="merge-summary-stats" id="mergeSummaryStats">客户 0 · 订单 0 · 服务要求 0 · 商品 0</span><span class="merge-total">总数量<strong id="mergeTotalQuantity">0</strong></span></div>
+        <button class="btn primary merge-fill-btn" id="mergeFillLogisticsBtn" type="button" disabled>填写物流需求</button>
+      </footer>
+    </aside>
+  </div>
+
+  <div class="merge-drawer-backdrop" id="newVersionDrawer" hidden>
+    <aside class="merge-drawer new-version-drawer" role="dialog" aria-modal="true" aria-labelledby="newVersionDrawerTitle">
+      <header class="merge-drawer-head">
+        <div class="merge-drawer-title-wrap">
+          <span class="merge-drawer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l4 4v13H6z"/><path d="M15 3.5v4h4M9 12h6M9 16h4"/></svg></span>
+          <div><h2 class="merge-drawer-title" id="newVersionDrawerTitle">查看新版本<span class="new-version-help" tabindex="0" role="img" aria-label="来源系统 SSP 完成版本维护后生成客户订单新版本。列表仍展示执行中的版本，以下仅展示有变化的字段及商品明细。" data-tooltip="来源系统 SSP 完成版本维护后生成客户订单新版本。列表仍展示执行中的版本，以下仅展示有变化的字段及商品明细。">?</span></h2><span class="new-version-drawer-caption" id="newVersionDrawerCaption"></span></div>
+        </div>
+        <button class="merge-drawer-close" id="newVersionDrawerClose" type="button" aria-label="关闭新版本">×</button>
+      </header>
+      <div class="merge-drawer-body" id="newVersionDrawerBody"></div>
+      <footer class="merge-drawer-foot new-version-drawer-foot">
+        <button class="btn primary" id="submitNewVersionBtn" type="button">提交</button>
+      </footer>
+    </aside>
+  </div>
+
+  <script src="../assets/prototype-data.js?v=20261201d"></script>
+  <script src="../assets/customer-order-logistics.js?v=20261201a"></script>
+<script>
+  (() => {
+    const tbody = document.querySelector('#orderTable tbody');
+    const records = window.PrototypeData?.customerOrders || {};
+    const orderNos = [
+      'FCO202612010001','FCO202612010002','FCO202612010003','FCO202612010004','FCO202612010005',
+      'FCO202612010006','FCO202612010007','FCO202612010008','FCO202612010009','FCO202612010010',
+      'FCO202612010012','FCO202612010013','FCO202612010014','FCO202612010015','FCO202612010016','FCO202612010017'
+    ];
+    const meta = {
+      '创建': ['created', 'created', '待安排'],
+      '待审核': ['audit', 'pending', '待安排'],
+      '驳回': ['rejected', 'rejected', '待安排'],
+      '待履约': ['pending', 'pending', '待安排'],
+      '履约中': ['running', 'running', '部分安排'],
+      '已完结': ['completed', 'completed', '已安排'],
+      '已取消': ['voided', 'voided', '待安排']
+    };
+    const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    if (!tbody) return;
+    tbody.innerHTML = orderNos.map((no, index) => {
+      const record = records[no];
+      if (!record) return '';
+      const [dataStatus, statusClass, arrangeStatus] = meta[record.status] || ['pending', 'pending', '待安排'];
+      const confirmed = record.orderConfirmationStatus === '已确认';
+      const progressQty = record.status === '已完结' ? 80 : (record.status === '履约中' ? 40 : 0);
+      const contractStatus = record.contract?.status || '未生成';
+      const hasNewVersion = Boolean(record.hasNewVersion) || Number.parseFloat(record.orderVersion || 0) > 1;
+      const activeVersion = String(record.activeVersion || '1.0').replace(/^V/i, '');
+      const newVersion = String(record.newVersion || record.orderVersion || '2.0').replace(/^V/i, '');
+      const createdAt = '2026-12-01 ' + String(9 + Math.floor(index / 4)).padStart(2, '0') + ':' + String(10 + (index % 4) * 10).padStart(2, '0');
+      return '<tr class="order-row' + (hasNewVersion ? ' has-new-version' : '') + '" data-arrange-status="' + arrangeStatus + '" data-status="' + dataStatus + '" data-order="' + esc(no) + '" data-source-type="客户需求单" data-source-no="XQ202610280031" data-source-category="服务要求" data-customer-type="内部客户" data-project="GT26Y0222" data-consignment="XQ202610280031" data-order-status="' + esc(record.status) + '" data-contract-status="' + esc(contractStatus) + '" data-origin="厦门" data-destination="Klang Westport" data-transport-type="水运" data-load-type="件杂" data-scheduled="' + progressQty + ' 吨" data-unscheduled="' + (80 - progressQty) + ' 吨" data-creator="李琛" data-created-at="' + createdAt + '" data-modified-by="李琛" data-modified-at="' + createdAt + '" data-version="V' + esc(activeVersion) + '" data-has-new-version="' + (hasNewVersion ? '是' : '否') + '" data-new-version="V' + esc(newVersion) + '" data-new-version-status="创建" data-version-source="SSP">' +
+        '<td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 ' + esc(no) + '"></td>' +
+        '<td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=' + encodeURIComponent(no) + '&from=customer-order-list">' + esc(no) + '</a></td>' +
+        '<td class="col-version">V' + esc(activeVersion) + '</td>' +
+        '<td class="col-status"><span class="status-pill ' + statusClass + '">' + esc(record.status) + '</span></td>' +
+        '<td class="col-confirm"><span class="confirm-status ' + (confirmed ? 'confirmed' : 'pending') + '">' + (confirmed ? '已确认' : '未确认') + '</span></td>' +
+        '<td class="col-customer">昌富利（厦门）有限公司</td>' +
+        '<td class="col-consignment customer-consignment-cell"><span class="ref-no" title="XQ202610280031">XQ202610280031</span></td>' +
+        '<td class="col-product">花纹卷板</td>' +
+        '<td class="col-qty num">80 吨</td>' +
+        '<td class="col-progress" title="已履约 / 总计">' + progressQty + ' 吨 / 80 吨</td>' +
+        '<td class="col-route"><div class="route-cell"><span class="route-path">厦门 → Klang Westport</span><span class="route-mode">水运 · 件杂</span></div></td>' +
+        '<td class="col-short">出口</td><td class="col-scope">运输</td>' +
+        '<td class="col-contract"><span class="contract-status">' + esc(contractStatus) + '</span></td>' +
+        '<td class="col-person">李琛</td><td class="col-company">厦门建发生生物流有限公司</td><td class="col-department">钢材一部</td>' +
+        '<td class="col-created"><div class="creator-info-cell"><span>李琛</span><small>' + createdAt + '</small></div></td>' +
+        '<td class="col-person">李琛</td><td class="col-time">' + createdAt + '</td>' +
+        '<td class="col-action"><div class="row-actions">' + (hasNewVersion ? '<button class="row-action row-action-link" type="button" data-view-new-version="' + esc(no) + '">查看新版本</button>' : '') + '</div></td>' +
+      '</tr>';
+    }).join('');
+  })();
+</script>
+  <script>
+    (() => {
+      const queryBody = document.getElementById('queryBody');
+      const moreQueryBtn = document.getElementById('moreQueryBtn');
+      const queryToggle = document.getElementById('queryToggle');
+      const resetQueryBtn = document.getElementById('resetQueryBtn');
+      const submitQueryBtn = document.getElementById('submitQueryBtn');
+      const tbody = document.querySelector('.order-table tbody');
+      const ensureNonTransportPendingRows = () => {
+        const source = tbody.querySelector('tr[data-order="FCO202610270008"]');
+        if (!source) return;
+        const examples = [
+          { order: 'FCO202611250001', customer: '青岛绿洲园花生食品有限公司', product: '进口纸浆', qty: '1.20 万吨', scope: '报关清关', consignment: '210611250001', sales: '鲤鱼旗', company: '厦门建发物流有限公司', department: '物流运营部', business: '进口' },
+          { order: 'FCO202611250002', customer: '中国重汽集团', product: '重卡卡车', qty: '300 台', scope: '仓储', consignment: '210611250002', sales: '庄巧玲', company: '厦门建发亚投新能源物流有限公司', department: '件杂部', business: '出口' }
+        ];
+        examples.forEach((item) => {
+          if (tbody.querySelector('tr[data-order="' + item.order + '"]')) return;
+          const row = source.cloneNode(true);
+          row.dataset.order = item.order;
+          row.dataset.status = 'pending';
+          row.dataset.orderStatus = '待履约';
+          row.dataset.confirmationStatus = '已确认';
+          row.dataset.contractStatus = '已生效';
+          row.dataset.arrangeStatus = '待安排';
+          row.dataset.transportType = '';
+          row.dataset.loadType = '';
+          row.dataset.origin = '--';
+          row.dataset.destination = '--';
+          row.dataset.scheduled = '0';
+          row.dataset.unscheduled = item.qty;
+          row.dataset.sourceType = '客户需求单';
+          const setText = (selector, value) => { const cell = row.querySelector(selector); if (cell) cell.textContent = value; };
+          const link = row.querySelector('.order-link');
+          if (link) { link.textContent = item.order; link.href = 'customer-order-detail-prototype.html?no=' + item.order + '&from=customer-order-list'; }
+          const check = row.querySelector('.row-check'); if (check) check.setAttribute('aria-label', '选择 ' + item.order);
+          const status = row.querySelector('.col-status'); if (status) status.innerHTML = '<span class="status-pill pending">待履约</span>';
+          const confirm = row.querySelector('.col-confirm'); if (confirm) confirm.innerHTML = '<span class="confirm-status confirmed">已确认</span>';
+          setText('.col-customer', item.customer);
+          const consignment = row.querySelector('.col-consignment'); if (consignment) consignment.innerHTML = '<span class="ref-no" title="' + item.consignment + '">' + item.consignment + '</span>';
+          setText('.col-product', item.product);
+          setText('.col-qty', item.qty);
+          setText('.col-progress', '0 / ' + item.qty);
+          const route = row.querySelector('.col-route'); if (route) route.innerHTML = '<div class="route-cell"></div>';
+          setText('.col-short', item.business);
+          setText('.col-scope', item.scope);
+          const contract = row.querySelector('.col-contract'); if (contract) contract.innerHTML = '<span class="contract-status">已生效</span>';
+          const personCells = row.querySelectorAll('.col-person'); if (personCells[0]) personCells[0].textContent = item.sales;
+          setText('.col-company', item.company);
+          setText('.col-department', item.department);
+          const created = row.querySelector('.col-created'); if (created) created.innerHTML = '<div class="creator-info-cell"><span>' + item.sales + '</span><small>2026-11-25 10:00</small></div>';
+          if (personCells[1]) personCells[1].textContent = item.sales;
+          setText('.col-time', '2026-11-25 10:00');
+          row.querySelector('[data-fill-demand]')?.remove();
+          row.querySelector('[data-open-arrangement]')?.remove();
+          tbody.appendChild(row);
+        });
+      };
+      ensureNonTransportPendingRows();
+      const rows = Array.from(tbody.querySelectorAll('tr[data-order]'));
+      const syncStatusTabCounts = () => {
+        const labels = { all: '全部', created: '创建', audit: '待审核', rejected: '驳回', pending: '待履约', running: '履约中', completed: '已完结', voided: '已取消' };
+        document.querySelectorAll('.status-tab').forEach((tab) => {
+          const key = tab.dataset.status;
+          const count = key === 'all' ? rows.length : rows.filter((row) => row.dataset.status === key).length;
+          tab.textContent = labels[key] + '(' + count + ')';
+        });
+        const result = document.getElementById('resultCount');
+        if (result) result.textContent = '共 ' + rows.length + ' 条';
+      };
+      syncStatusTabCounts();
+      const resultCount = document.getElementById('resultCount');
+      const tableHost = document.getElementById('orderTableHost');
+      const emptyState = document.getElementById('queryEmptyState');
+      const selectAll = document.getElementById('selectAll');
+      const rowChecks = Array.from(document.querySelectorAll('.row-check'));
+      const selectionButtons = Array.from(document.querySelectorAll('.action-requires-selection'));
+      const toast = document.getElementById('toast');
+      const mergeSplitDrawer = document.getElementById('mergeSplitDrawer');
+      const mergeDrawerBody = document.getElementById('mergeDrawerBody');
+      const mergeSelectedCount = document.getElementById('mergeSelectedCount');
+      const mergeSummaryStats = document.getElementById('mergeSummaryStats');
+      const mergeTotalQuantity = document.getElementById('mergeTotalQuantity');
+      const mergeFillLogisticsBtn = document.getElementById('mergeFillLogisticsBtn');
+      const mergeState = { items: [] };
+      let toastTimer;
+      let activeStatus = 'all';
+      let currentPage = 1;
+      let pageSize = 10;
+      let filteredRows = [];
+      const pageSummary = document.getElementById('pageSummary');
+      const pagerPages = document.getElementById('pagerPages');
+      const prevPageBtn = document.getElementById('prevPageBtn');
+      const nextPageBtn = document.getElementById('nextPageBtn');
+      const pageSizeSelect = document.getElementById('pageSizeSelect');
+
+      const newVersionDrawer = document.getElementById('newVersionDrawer');
+      const newVersionDrawerBody = document.getElementById('newVersionDrawerBody');
+      const newVersionDrawerClose = document.getElementById('newVersionDrawerClose');
+      const submitNewVersionBtn = document.getElementById('submitNewVersionBtn');
+      let activeNewVersionOrderNo = '';
+      const escapeNewVersionText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+      const renderNewVersionDrawer = (row) => {
+        if (!row || !newVersionDrawerBody) return;
+        const orderNo = row.dataset.order || '--';
+        const orderStatus = row.dataset.orderStatus || '--';
+        const activeVersion = row.dataset.version || 'V1.0';
+        const newVersion = row.dataset.newVersion || 'V2.0';
+        const newVersionStatus = row.dataset.newVersionStatus || '创建';
+        const sourceSystem = row.dataset.versionSource || 'SSP';
+        const customer = row.querySelector('.col-customer')?.innerText.trim() || '--';
+        const submittedAt = orderNo.endsWith('017') ? '2026-12-01 14:40' : '2026-12-01 14:30';
+        const caption = document.getElementById('newVersionDrawerCaption');
+        if (caption) caption.textContent = orderNo + ' · 来源系统 ' + sourceSystem + ' · 版本下发时间：' + submittedAt;
+
+        const fieldGroups = [
+          {
+            title: '客户与4PL组织信息',
+            fields: [
+              ['客户联系人', '崔孟妍', '李娟'],
+              ['客户联系人邮箱', 'CMY@chinacnd.com', 'LJ@chinacnd.com']
+            ]
+          },
+          {
+            title: '服务与运输要求',
+            fields: [
+              ['目的港', 'Klang Westport', 'Port Klang'],
+              ['卸货条款', 'LO', 'LINER TERMS'],
+              ['佣金比例', '10%', '12%'],
+              ['邮件接收人 + 邮箱', '崔孟妍（CMY@chinacnd.com）、李娟（LJ@chinacnd.com）', '李娟（LJ@chinacnd.com）']
+            ]
+          }
+        ];
+        const fieldSections = fieldGroups.map((group) => {
+          const rows = group.fields
+            .filter(([, before, after]) => String(before) !== String(after))
+            .map(([field, before, after]) =>
+              '<tr><td>' + escapeNewVersionText(field) + '</td><td>' + escapeNewVersionText(before || '--') + '</td><td>' + escapeNewVersionText(after || '--') + '</td></tr>'
+            ).join('');
+          if (!rows) return '';
+          return '<section class="new-version-compare-section">' +
+            '<h3 class="new-version-compare-title">' + escapeNewVersionText(group.title) + '</h3>' +
+            '<div class="new-version-table-wrap"><table class="new-version-compare-table"><thead><tr><th class="field-col">字段</th><th>变更前（' + escapeNewVersionText(activeVersion) + ' 执行中）</th><th>变更后（' + escapeNewVersionText(newVersion + ' ' + newVersionStatus) + '）</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '</section>';
+        }).join('');
+
+        const products = [
+          { version: activeVersion + ' · 执行中', changeType: '变更前', name: '花纹卷板', description: '花纹卷板--', nameEn: 'Checkered Steel Coil', qty: '80', unit: '吨', packageQty: '80', packageUnit: '吨', pieceWeight: '10吨', spec: '1', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '545', amount: '43,600.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
+          { version: newVersion + ' · ' + newVersionStatus, changeType: '变更', name: '花纹卷板', description: '花纹卷板--', nameEn: 'Checkered Steel Coil', qty: '100', unit: '吨', packageQty: '100', packageUnit: '吨', pieceWeight: '10吨', spec: '1', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '545', amount: '54,500.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
+          { version: activeVersion + ' · 执行中', changeType: '删除', name: '彩涂卷板', description: '彩涂卷板--', nameEn: 'Color-coated Steel Coil', qty: '30', unit: '吨', packageQty: '30', packageUnit: '吨', pieceWeight: '8吨', spec: '1.2', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '600', amount: '18,000.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
+          { version: newVersion + ' · ' + newVersionStatus, changeType: '新增', name: '镀锌卷板', description: '镀锌卷板--', nameEn: 'Galvanized Steel Coil', qty: '20', unit: '吨', packageQty: '20', packageUnit: '吨', pieceWeight: '9吨', spec: '1.5', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '580', amount: '11,600.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' }
+        ];
+        const changeClass = (type) => type === '新增' ? 'is-added' : type === '删除' ? 'is-removed' : type === '变更' ? 'is-changed' : 'is-before';
+        const productRows = products.map((item) =>
+          '<tr class="' + (String(item.version).indexOf(newVersion) === 0 ? 'is-new-version' : '') + '">' +
+            '<td><span class="new-version-version-chip">' + escapeNewVersionText(item.version) + '</span><br><span class="new-version-change-tag ' + changeClass(item.changeType) + '">' + escapeNewVersionText(item.changeType) + '</span></td>' +
+            '<td><strong class="new-version-product-name">' + escapeNewVersionText(item.name) + '</strong><span class="new-version-product-muted">' + escapeNewVersionText(item.description) + '</span><span class="new-version-product-muted">' + escapeNewVersionText(item.nameEn) + '</span></td>' +
+            '<td><strong>' + escapeNewVersionText(item.qty) + ' ' + escapeNewVersionText(item.unit) + '</strong><span class="new-version-product-muted">包装 ' + escapeNewVersionText(item.packageQty) + ' ' + escapeNewVersionText(item.packageUnit) + '</span></td>' +
+            '<td><span>单件重量 ' + escapeNewVersionText(item.pieceWeight) + '</span><span class="new-version-product-muted">规格 ' + escapeNewVersionText(item.spec) + '</span><span class="new-version-product-muted">层高 ' + escapeNewVersionText(item.layerHeight) + '</span></td>' +
+            '<td><span>溢装 ' + escapeNewVersionText(item.overRate) + ' / 短装 ' + escapeNewVersionText(item.underRate) + '</span><span class="new-version-product-muted">单价 ' + escapeNewVersionText(item.unitPrice) + '</span><strong class="new-version-product-muted">金额 ' + escapeNewVersionText(item.amount) + ' ' + escapeNewVersionText(item.currency) + '</strong></td>' +
+            '<td><span>' + escapeNewVersionText(item.contractNo) + '</span><span class="new-version-product-muted">' + escapeNewVersionText(item.contractType) + '</span></td>' +
+          '</tr>'
+        ).join('');
+
+        newVersionDrawerBody.innerHTML =
+          fieldSections +
+          '<section class="new-version-compare-section">' +
+            '<h3 class="new-version-compare-title">商品明细（列表）</h3>' +
+            '<div class="new-version-table-wrap"><table class="new-version-compare-table new-version-product-table" aria-label="商品明细版本对比"><thead><tr><th>版本/变更</th><th>商品信息</th><th>数量/包装</th><th>重量/规格</th><th>费率/金额</th><th>合同信息</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
+          '</section>';
+      };
+      const openNewVersionDrawer = (orderNo) => {
+        const row = rows.find((item) => item.dataset.order === orderNo);
+        if (!row || !newVersionDrawer) return;
+        activeNewVersionOrderNo = orderNo;
+        renderNewVersionDrawer(row);
+        newVersionDrawer.hidden = false;
+        newVersionDrawerClose?.focus();
+      };
+
+      const closeNewVersionDrawer = () => {
+        if (!newVersionDrawer || newVersionDrawer.hidden) return;
+        newVersionDrawer.hidden = true;
+        activeNewVersionOrderNo = '';
+      };
+
+      const showToast = (message) => {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+      };
+
+      const mergeRelationMap = {
+        'FCO202610270004': { orderNo: 'FCO202610270003', itemLine: '商品行 #1' },
+        'FCO202610270003': { orderNo: 'FCO202610270004', itemLine: '商品行 #1' }
+      };
+      const mergeProductExamples = {
+        'FCO202610270003': [
+          { itemLine: '商品行 #1', product: '铁矿石', quantityText: '2 万吨' },
+          { itemLine: '商品行 #2', product: '铁矿石精粉', quantityText: '0.5 万吨' }
+        ]
+      };
+      const escapeMergeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+      const parseQuantityText = (value) => {
+        const match = String(value || '').trim().match(/^([0-9.]+)[ ]*(.*)$/);
+        if (!match) return { number: 0, unit: '' };
+        return { number: Number(match[1]) || 0, unit: match[2] || '' };
+      };
+      const formatMergeNumber = (value) => {
+        const numberValue = Number(value);
+        return Number.isInteger(numberValue) ? String(numberValue) : numberValue.toFixed(2).replace(/0+$/, '').replace(/[.]$/, '');
+      };
+      const collectMergeItems = () => rows.filter((row) => {
+        const checkbox = row.querySelector('.row-check');
+        return checkbox?.checked && !row.hidden;
+      }).flatMap((row) => {
+        const rowQuantity = parseQuantityText(row.dataset.unscheduled || row.querySelector('.col-qty')?.innerText);
+        const products = mergeProductExamples[row.dataset.order] || [{
+          itemLine: '商品行 #1',
+          product: row.querySelector('.col-product')?.innerText.trim() || '--',
+          quantityText: row.dataset.unscheduled || '0 ' + rowQuantity.unit
+        }];
+        return products.map((product, index) => {
+          const quantity = parseQuantityText(product.quantityText || rowQuantity.number + ' ' + rowQuantity.unit);
+          const rawScope = row.querySelector('.col-scope')?.innerText.trim() || '运输';
+          const scopes = rawScope.split(/[、,，\s]+/).map((scope) => scope === '报关清关' ? '报关' : scope).filter(Boolean);
+          const serviceType = scopes.includes('运输') ? '运输' : (scopes[0] || '运输');
+          return {
+            id: row.dataset.order + '::' + serviceType + '::item-' + (index + 1),
+            routeId: row.dataset.order + '::' + serviceType,
+            routeIndex: 1,
+            serviceType,
+            itemLine: product.itemLine || '商品行 #' + (index + 1),
+            orderNo: row.dataset.order,
+            customer: row.querySelector('.col-customer')?.innerText.trim() || '--',
+            product: product.product || row.querySelector('.col-product')?.innerText.trim() || '--',
+            route: serviceType === '运输' ? (row.dataset.origin || '起运地') + ' → ' + (row.dataset.destination || '目的地') : '',
+            routeMode: serviceType === '运输' ? (row.dataset.transportType || '--') + ' · ' + (row.dataset.loadType || '--') : '',
+            availableValue: quantity.number,
+            availableText: product.quantityText || row.dataset.unscheduled || '0 ' + quantity.unit,
+            unit: quantity.unit,
+            quantity: quantity.number,
+            relation: index === 0 ? (mergeRelationMap[row.dataset.order] || null) : null
+          };
+        });
+      }).filter((item) => item.availableValue > 0);
+
+      const groupMergeRoutes = (items) => {
+        const routeMap = new Map();
+        items.forEach((item) => {
+          if (!routeMap.has(item.routeId)) {
+            routeMap.set(item.routeId, {
+              id: item.routeId,
+              routeIndex: item.routeIndex,
+              serviceType: item.serviceType,
+              orderNo: item.orderNo,
+              customer: item.customer,
+              route: item.route,
+              routeMode: item.routeMode,
+              items: []
+            });
+          }
+          routeMap.get(item.routeId).items.push(item);
+        });
+        return Array.from(routeMap.values());
+      };
+
+      const updateMergeSummary = () => {
+        const items = mergeState.items;
+        const routes = groupMergeRoutes(items);
+        const customers = new Set(items.map((item) => item.customer));
+        const orders = new Set(items.map((item) => item.orderNo));
+        mergeSelectedCount.textContent = String(routes.length);
+        mergeSummaryStats.textContent = '客户 ' + customers.size + ' · 订单 ' + orders.size + ' · 服务要求 ' + routes.length + ' · 商品 ' + items.length;
+        const totalsByUnit = new Map();
+        items.forEach((item) => {
+          if (!Number.isFinite(item.quantity) || item.quantity < 0 || item.quantity > item.availableValue) return;
+          totalsByUnit.set(item.unit, (totalsByUnit.get(item.unit) || 0) + item.quantity);
+        });
+        mergeTotalQuantity.textContent = totalsByUnit.size
+          ? Array.from(totalsByUnit.entries()).map(([unit, quantity]) => formatMergeNumber(quantity) + ' ' + unit).join(' + ')
+          : '0';
+        const invalid = items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > item.availableValue);
+        mergeFillLogisticsBtn.disabled = items.length === 0 || invalid;
+      };
+
+      const renderMergeDrawer = () => {
+        if (!mergeState.items.length) {
+          mergeDrawerBody.innerHTML = '<div class="merge-empty">所选订单暂无可提交商品，请重新选择订单。</div>';
+          updateMergeSummary();
+          return;
+        }
+        const selectedOrders = new Set(mergeState.items.map((item) => item.orderNo));
+        const routes = groupMergeRoutes(mergeState.items);
+        mergeDrawerBody.innerHTML = routes.map((route) => {
+          const productRows = route.items.map((item) => {
+            const relationText = item.relation
+              ? escapeMergeText(item.relation.orderNo) + ' / ' + escapeMergeText(item.relation.itemLine)
+              : '--';
+            const relationTip = item.relation
+              ? '<div class="merge-product-relation-tip">' + (selectedOrders.has(item.relation.orderNo) ? '关联商品已同批选择' : '关联商品未同批提交不影响本次提交') + '</div>'
+              : '';
+            return '<tr class="merge-product-row" data-merge-item="' + escapeMergeText(item.id) + '">' +
+              '<td><div class="merge-product-name">' + escapeMergeText(item.product) + '</div><div class="merge-product-line">需求行号：' + escapeMergeText(item.itemLine) + '</div></td>' +
+              '<td><input class="merge-qty-input" type="number" min="0" step="0.01" max="' + item.availableValue + '" value="' + item.quantity + '" data-merge-qty="' + escapeMergeText(item.id) + '" aria-label="' + escapeMergeText(route.orderNo) + ' ' + escapeMergeText(item.product) + '本次提交数量"><div class="merge-qty-unit">' + escapeMergeText(item.unit) + '</div></td>' +
+              '<td><div class="merge-qty-available">未提交数量<strong>' + escapeMergeText(item.availableText) + '</strong></div></td>' +
+              '<td><div class="merge-relation-main">' + relationText + '</div>' + relationTip + '</td>' +
+              '<td><button class="merge-item-delete" type="button" data-merge-remove="' + escapeMergeText(item.id) + '" aria-label="移除商品"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg></button></td>' +
+            '</tr>';
+          }).join('');
+          const serviceTypeClass = route.serviceType === '运输' ? 'transport' : route.serviceType === '报关' ? 'customs' : 'warehouse';
+          const routeMeta = route.serviceType === '运输'
+            ? '<div class="merge-route-meta"><span class="merge-route-path">' + escapeMergeText(route.route) + '</span><span class="merge-route-mode">' + escapeMergeText(route.routeMode) + '</span></div>'
+            : '';
+          return '<section class="merge-route-card" data-merge-route="' + escapeMergeText(route.id) + '">' +
+            '<div class="merge-route-head"><div><div class="merge-route-title-row"><span class="merge-service-type-tag ' + serviceTypeClass + '">' + escapeMergeText(route.serviceType) + '</span><span class="merge-route-index">服务编号 ' + route.routeIndex + '</span><span class="merge-route-order">' + escapeMergeText(route.orderNo) + '</span><span class="merge-route-customer">' + escapeMergeText(route.customer) + '</span></div>' + routeMeta + '</div><span class="merge-route-count">' + route.items.length + ' 个商品</span></div>' +
+            '<div class="merge-product-table-wrap"><table class="merge-product-table"><colgroup><col style="width:34%"><col style="width:18%"><col style="width:18%"><col style="width:24%"><col style="width:6%"></colgroup><thead><tr><th>商品清单</th><th>本次提交数量</th><th>未提交数量</th><th>关联商品</th><th>操作</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
+          '</section>';
+        }).join('');
+        updateMergeSummary();
+      };
+
+      const openMergeSplitDrawer = () => {
+        mergeState.items = collectMergeItems();
+        renderMergeDrawer();
+        mergeSplitDrawer.hidden = false;
+        mergeSplitDrawer.querySelector('.merge-drawer-close')?.focus();
+      };
+
+      const closeMergeSplitDrawer = () => {
+        mergeSplitDrawer.hidden = true;
+      };
+
+      // 按状态 + 确认状态 + 安排状态补齐行操作按钮
+      const syncRowActions = () => {
+        const inFulfilStatus = (status) => status === 'running' || status === 'pending';
+        rows.forEach((row) => {
+          const actions = row.querySelector('.row-actions');
+          if (!actions) return;
+          const status = row.dataset.status;
+          const inFulfil = inFulfilStatus(status);
+          const { fill: needDemand, arrange: needArrange } = window.CustomerOrderLogistics.getAvailability({
+            status: row.dataset.orderStatus,
+            arrangementStatus: row.dataset.arrangeStatus,
+            serviceScope: serviceScopesFor(row)
+          });
+          const sourceType = row.dataset.sourceType || '手动创建';
+          const canDelete = (status === 'created' || status === 'rejected') && sourceType === '手动创建';
+          const anchor = actions.querySelector('.row-more-trigger');
+
+          // 「删除」：仅 创建/驳回 且 来源类型=手动创建
+          let deleteBtn = actions.querySelector('[data-delete-order]');
+          if (canDelete && !deleteBtn) {
+            deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'row-action danger-text';
+            deleteBtn.dataset.deleteOrder = row.dataset.order;
+            deleteBtn.textContent = '删除';
+            actions.insertBefore(deleteBtn, actions.firstElementChild);
+          } else if (!canDelete && deleteBtn) {
+            deleteBtn.remove();
+          }
+
+          let demandBtn = actions.querySelector('[data-fill-demand]');
+          if (needDemand && !demandBtn) {
+            demandBtn = document.createElement('button');
+            demandBtn.type = 'button';
+            demandBtn.className = 'row-action';
+            demandBtn.dataset.fillDemand = row.dataset.order;
+            demandBtn.textContent = '填写物流需求';
+            anchor ? actions.insertBefore(demandBtn, anchor) : actions.appendChild(demandBtn);
+          } else if (!needDemand && demandBtn) {
+            demandBtn.remove();
+          }
+
+          let arrangeBtn = actions.querySelector('[data-open-arrangement]');
+          if (needArrange && !arrangeBtn) {
+            arrangeBtn = document.createElement('button');
+            arrangeBtn.type = 'button';
+            arrangeBtn.className = 'row-action';
+            arrangeBtn.dataset.openArrangement = row.dataset.order;
+            arrangeBtn.textContent = '发起物流安排';
+            anchor ? actions.insertBefore(arrangeBtn, anchor) : actions.appendChild(arrangeBtn);
+          } else if (!needArrange && arrangeBtn) {
+            arrangeBtn.remove();
+          }
+
+          // 「更多」：待履约 / 履约中 → 版本维护；CRM 合同状态决定签署/正本回收操作
+          const contractStatus = row.dataset.contractStatus || row.querySelector('.col-contract .contract-status')?.textContent.trim() || '未创建';
+          let menu = actions.querySelector('.row-more-source');
+          if (!menu) {
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'row-action row-more-trigger';
+            trigger.dataset.rowMore = '';
+            trigger.textContent = '更多';
+            const source = document.createElement('div');
+            source.className = 'row-more-source';
+            source.hidden = true;
+            actions.append(trigger, source);
+            bindRowMoreTrigger(trigger);
+            menu = source;
+          }
+          if (menu) {
+            const items = [];
+            // 已生成委托即可回看：待履约/履约中之外，已完结、已取消也保留「查看物流安排」
+            const canViewArrange = inFulfil || status === 'completed' || status === 'voided';
+            if (canViewArrange) items.push(['查看物流安排', '打开 ' + row.dataset.order + ' 的物流委托列表']);
+            if (inFulfil) items.push(['版本维护', '打开 ' + row.dataset.order + ' 的版本维护']);
+            if (contractStatus === '待签约') items.push(['发起签署', '发起 ' + row.dataset.order + ' 的合同签署']);
+            if (contractStatus === '签约中') items.push(['正本回收', '回收 ' + row.dataset.order + ' 的合同正本']);
+            if (contractStatus === '已生效') items.push(['撤回正本回收', '撤回 ' + row.dataset.order + ' 的合同正本回收']);
+            if (!['未创建', '未生成'].includes(contractStatus)) items.push(['查看合同', '查看 ' + row.dataset.order + ' 的合同']);
+            menu.innerHTML = items.map((item) => '<button type="button" data-toast="' + item[1] + '">' + item[0] + '</button>').join('');
+          }
+        });
+      };
+
+
+      // 「查看更多」只管高级条件；「查询条件」标题只管整体收起 / 展开
+      const setQueryExpanded = (expanded) => {
+        queryBody.classList.toggle('expanded', expanded);
+        queryBody.classList.remove('collapsed');
+        queryToggle.setAttribute('aria-expanded', 'true');
+        moreQueryBtn.textContent = expanded ? '收起' : '查看更多';
+        moreQueryBtn.setAttribute('aria-expanded', String(expanded));
+      };
+      const setQueryCollapsed = (collapsed) => {
+        queryBody.classList.toggle('collapsed', collapsed);
+        queryToggle.setAttribute('aria-expanded', String(!collapsed));
+      };
+
+      const visibleRowChecks = () => rowChecks.filter((checkbox) => !checkbox.closest('tr').hidden);
+      const checkedVisibleCount = () => visibleRowChecks().filter((checkbox) => checkbox.checked).length;
+      // 批量按钮除勾选外，还需按所选订单的状态校验可用性
+      const bulkRules = {
+        '取消订单': (row) => ['待履约', '履约中'].includes(row.dataset.orderStatus),
+        '完结订单': (row) => ['待履约', '履约中'].includes(row.dataset.orderStatus),
+        '取消完结': (row) => row.dataset.orderStatus === '已完结',
+        '复制订单': () => true,
+        '合并/拆分订单': () => true
+      };
+      const updateSelectionActions = () => {
+        const checkedRows = visibleRowChecks().filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.closest('tr'));
+        const count = checkedRows.length;
+        selectionButtons.forEach((button) => {
+          const rule = bulkRules[button.textContent.trim()];
+          const allowed = count > 0 && (!rule || checkedRows.every((row) => rule(row)));
+          button.disabled = !allowed;
+          button.title = count > 0 && rule && !allowed ? '所选订单中存在当前状态不允许该操作的单据' : '';
+        });
+        selectAll.checked = count > 0 && count === visibleRowChecks().length;
+        selectAll.indeterminate = count > 0 && count < visibleRowChecks().length;
+        document.querySelectorAll('tr[data-order]').forEach((row) => {
+          const checkbox = row.querySelector('.row-check');
+          row.classList.toggle('selected', !!checkbox?.checked && !row.hidden);
+        });
+      };
+
+      const applyFilters = () => {
+        const statusFilterMap = [
+          ['queryArrangeStatus', 'arrangeStatus'],
+          ['queryContractStatus', 'contractStatus']
+        ];
+        const statusSelections = statusFilterMap
+          .map(([id, key]) => ({ key, value: (document.getElementById(id)?.value || '').trim() }))
+          .filter((item) => item.value);
+        const dedicatedQueryIds = new Set([
+          ...statusFilterMap.map(([id]) => id),
+          'queryOrderCreationMethod',
+          'queryCreationSourceNo',
+          'querySourceType',
+          'queryHasNewVersion'
+        ]);
+        const queryValues = Array.from(queryBody.querySelectorAll('input, select'))
+          .filter((control) => !dedicatedQueryIds.has(control.id))
+          .map((control) => control.value.trim())
+          .filter(Boolean)
+          .map((value) => value.toLowerCase());
+        const creationMethod = (document.getElementById('queryOrderCreationMethod')?.value || '').trim();
+        const creationSourceNo = (document.getElementById('queryCreationSourceNo')?.value || '').trim().toLowerCase();
+        const sourceType = (document.getElementById('querySourceType')?.value || '').trim();
+        const hasNewVersionFilter = (document.getElementById('queryHasNewVersion')?.value || '').trim();
+        filteredRows = rows.filter((row) => {
+          const rowText = (row.innerText + ' ' + (row.dataset.customerType || '') + ' ' + (row.dataset.project || '')).toLowerCase();
+          const tabMatched = activeStatus === 'all' || row.dataset.status === activeStatus;
+          const statusMatched = statusSelections.every((item) => (row.dataset[item.key] || '') === item.value);
+          const queryMatched = queryValues.every((value) => rowText.includes(value));
+          const rowCreationMethod = row.dataset.sourceType || row.querySelector('.col-source')?.innerText.trim() || '';
+          const rowSourceNo = row.dataset.sourceNo || row.querySelector('.col-source-no')?.innerText.trim() || '';
+          const rowSourceType = row.dataset.sourceCategory || '';
+          const rowHasNewVersion = row.dataset.hasNewVersion || '否';
+          return tabMatched && statusMatched && queryMatched &&
+            (!creationMethod || rowCreationMethod === creationMethod) &&
+            (!creationSourceNo || rowSourceNo.toLowerCase().includes(creationSourceNo)) &&
+            (!sourceType || rowSourceType === sourceType) &&
+            (!hasNewVersionFilter || rowHasNewVersion === hasNewVersionFilter);
+        });
+        const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+        const pageStart = (currentPage - 1) * pageSize;
+        const pageRows = new Set(filteredRows.slice(pageStart, pageStart + pageSize));
+        rows.forEach((row) => { row.hidden = !pageRows.has(row); });
+        rowChecks.forEach((checkbox) => {
+          if (checkbox.closest('tr').hidden) checkbox.checked = false;
+        });
+        emptyState.hidden = filteredRows.length !== 0;
+        resultCount.textContent = '共 ' + filteredRows.length + ' 条';
+        if (pageSummary) pageSummary.textContent = '第 ' + currentPage + ' / ' + totalPages + ' 页';
+        if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+        if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+        if (pagerPages) {
+          pagerPages.innerHTML = Array.from({ length: totalPages }, (_, index) => {
+            const pageNo = index + 1;
+            return '<button type="button" data-page="' + pageNo + '" class="' + (pageNo === currentPage ? 'active' : '') + '" aria-label="第 ' + pageNo + ' 页">' + pageNo + '</button>';
+          }).join('');
+        }
+        document.querySelectorAll('.status-tab').forEach((tab) => {
+          tab.classList.toggle('active', tab.dataset.status === activeStatus);
+        });
+        updateSelectionActions();
+      };
+      const parseOrderRecord = (row) => {
+        if (!row) return null;
+        const cells = Array.from(row.cells).map((cell) => cell.innerText.trim());
+        return {
+          no: row.dataset.order || row.querySelector('.sticky-order')?.innerText.trim() || '',
+          status: row.dataset.orderStatus || row.querySelector('.col-status')?.innerText.trim() || '',
+          contractStatus: row.dataset.contractStatus || '',
+          customer: row.querySelector('.col-customer')?.innerText.trim() || '',
+          customerType: row.dataset.customerType || '',
+          goods: row.querySelector('.col-product')?.innerText.trim() || '',
+          total: row.querySelector('.col-qty')?.innerText.trim() || '',
+          scheduled: row.dataset.scheduled || '',
+          unscheduled: row.dataset.unscheduled || '',
+          origin: row.dataset.origin || '',
+          destination: row.dataset.destination || '',
+          businessType: row.querySelector('.col-short')?.innerText.trim() || '',
+          serviceScope: (row.querySelector('.col-scope')?.innerText.trim() || '').split(/[、,，\s]+/).filter(Boolean),
+          transportType: row.dataset.transportType || '',
+          loadType: row.dataset.loadType || '',
+          sales: row.querySelector('.col-person')?.innerText.trim() || '',
+          company: row.querySelector('.col-company')?.innerText.trim() || '',
+          department: row.querySelector('.col-department')?.innerText.trim() || '',
+          consignments: (row.dataset.consignment || '').split(/[\s,，]+/).filter(Boolean),
+          businessDate: (row.dataset.createdAt || '').split(' ')[0],
+          updated: row.dataset.modifiedAt || '',
+          creator: row.dataset.creator || '',
+          modifier: row.dataset.modifiedBy || '',
+          projectNo: '',
+          tradeTerm: 'FOB',
+          contact: window.PrototypeData?.customerOrders[row.dataset.order]?.contact || '',
+          phone: window.PrototypeData?.customerOrders[row.dataset.order]?.phone || '',
+          email: window.PrototypeData?.customerOrders[row.dataset.order]?.email || '',
+          remark: window.PrototypeData?.customerOrders[row.dataset.order]?.remark || ''
+        };
+      };
+
+      const captureListState = () => {
+        if (!window.PrototypeData) return;
+        window.PrototypeData.saveListState({
+          fields: Array.from(queryBody.querySelectorAll('input, select')).map((control) => ({ id: control.id, value: control.value })),
+          expanded: queryBody.classList.contains('expanded'),
+          activeStatus,
+          selected: rowChecks.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.closest('tr').dataset.order),
+          scrollY: window.scrollY || document.documentElement.scrollTop || 0
+        });
+      };
+
+      const restoreListState = () => {
+        if (!window.PrototypeData) return;
+        const saved = window.PrototypeData.readListState();
+        if (!saved) { currentPage = 1; applyFilters(); return; }
+        (saved.fields || []).forEach((field) => {
+          const control = field.id ? document.getElementById(field.id) : null;
+          if (control) control.value = field.value || '';
+        });
+        setQueryExpanded(Boolean(saved.expanded));
+        activeStatus = saved.activeStatus || 'all';
+        const selected = new Set(saved.selected || []);
+        rowChecks.forEach((checkbox) => {
+          checkbox.checked = selected.has(checkbox.closest('tr').dataset.order);
+        });
+        applyFilters();
+        window.requestAnimationFrame(() => window.scrollTo(0, Number(saved.scrollY) || 0));
+      };
+
+      document.querySelectorAll('.order-link, [data-order-detail-link]').forEach((link) => {
+        link.addEventListener('click', () => {
+          const row = link.closest('tr[data-order]');
+          const record = parseOrderRecord(row);
+          if (record && window.PrototypeData) window.PrototypeData.rememberSelectedOrder(record);
+          captureListState();
+        });
+      });
+      window.addEventListener('pagehide', captureListState);
+      document.querySelectorAll('tr[data-order]').forEach((row) => {
+        row.title = '双击查看详情';
+        row.addEventListener('dblclick', (event) => {
+          if (event.target.closest('button, a, summary, details, input, label, select')) return;
+          row.querySelector('.order-link')?.click();
+        });
+      });
+
+      const rowActionMenu = document.getElementById('rowActionMenu');
+      let activeRowMoreTrigger = null;
+      const closeRowActionMenu = () => {
+        if (!rowActionMenu) return;
+        rowActionMenu.hidden = true;
+        activeRowMoreTrigger?.setAttribute('aria-expanded', 'false');
+        activeRowMoreTrigger = null;
+      };
+      const bindRowMoreTrigger = (trigger) => {
+        trigger.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (activeRowMoreTrigger === trigger && !rowActionMenu.hidden) { closeRowActionMenu(); return; }
+          closeRowActionMenu();
+          const source = trigger.nextElementSibling;
+          if (!source || !rowActionMenu) return;
+          rowActionMenu.innerHTML = source.innerHTML;
+          rowActionMenu.hidden = false;
+          activeRowMoreTrigger = trigger;
+          trigger.setAttribute('aria-expanded', 'true');
+          const rect = trigger.getBoundingClientRect();
+          const menuWidth = rowActionMenu.offsetWidth || 126;
+          const menuHeight = rowActionMenu.offsetHeight || 90;
+          const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+          const top = rect.bottom + menuHeight + 4 > window.innerHeight - 8 ? Math.max(8, rect.top - menuHeight - 4) : rect.bottom + 4;
+          rowActionMenu.style.left = left + 'px';
+          rowActionMenu.style.top = top + 'px';
+        });
+      };
+      document.querySelectorAll('[data-row-more]').forEach(bindRowMoreTrigger);
+      rowActionMenu?.addEventListener('click', (event) => {
+        const action = event.target.closest('[data-toast]');
+        if (!action) return;
+        showToast(action.dataset.toast);
+        closeRowActionMenu();
+      });
+      document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-row-more], #rowActionMenu')) closeRowActionMenu();
+      });
+      window.addEventListener('scroll', closeRowActionMenu, true);
+      window.addEventListener('resize', closeRowActionMenu);
+
+      moreQueryBtn.addEventListener('click', () => { setQueryExpanded(!queryBody.classList.contains('expanded')); });
+      queryToggle.addEventListener('click', () => { setQueryCollapsed(!queryBody.classList.contains('collapsed')); });
+      const runQuery = () => {
+        if (!window.UIState) { applyFilters(); return; }
+        const injectedFailure = window.PrototypeRuntime && window.PrototypeRuntime.consumeFailure('orderQuery');
+        if (injectedFailure === 'timeout') {
+          UIState.setTableState(tableHost, { state: 'error', preserveHeader: true, title: '查询请求超时', message: '查询条件已保留，请点击重试重新加载。', actionLabel: '重新查询', onAction: () => runQuery() });
+          captureListState();
+          return;
+        }
+        if (!navigator.onLine) {
+          UIState.setTableState(tableHost, { state: 'offline', preserveHeader: true, title: '网络连接已断开', message: '恢复网络后点击重新连接，当前查询条件不会丢失。', actionLabel: '重新连接', onAction: () => runQuery() });
+          captureListState();
+          return;
+        }
+        UIState.setButtonLoading(submitQueryBtn, true, '查询中');
+        UIState.setTableState(tableHost, { state: 'loading', title: '正在查询客户订单…', message: '正在应用筛选条件，请稍候。', rows: 5 });
+        window.setTimeout(() => { currentPage = 1; applyFilters(); UIState.clearTableState(tableHost); UIState.setButtonLoading(submitQueryBtn, false); }, 360);
+      };
+      window.addEventListener('offline', () => {
+        if (!window.UIState) return;
+        UIState.setTableState(tableHost, { state: 'offline', preserveHeader: true, title: '网络连接已断开', message: '恢复网络后点击重新连接，当前查询条件不会丢失。', actionLabel: '重新连接', onAction: () => runQuery() });
+        captureListState();
+      });
+      window.addEventListener('online', () => showToast('网络已恢复，请点击“重新连接”继续查询'));
+      submitQueryBtn.addEventListener('click', runQuery);
+      resetQueryBtn.addEventListener('click', () => {
+        queryBody.querySelectorAll('input, select').forEach((control) => { control.value = ''; });
+        activeStatus = 'all';
+        currentPage = 1;
+        applyFilters();
+        captureListState();
+        showToast('查询条件已重置');
+      });
+      queryBody.addEventListener('keydown', (event) => { if (event.key === 'Enter') runQuery(); });
+
+      pagerPages?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-page]');
+        if (!button) return;
+        currentPage = Number(button.dataset.page) || 1;
+        applyFilters();
+      });
+      prevPageBtn?.addEventListener('click', () => {
+        if (currentPage <= 1) return;
+        currentPage -= 1;
+        applyFilters();
+      });
+      nextPageBtn?.addEventListener('click', () => {
+        const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+        if (currentPage >= totalPages) return;
+        currentPage += 1;
+        applyFilters();
+      });
+      pageSizeSelect?.addEventListener('change', () => {
+        pageSize = Number(pageSizeSelect.value) || 10;
+        currentPage = 1;
+        applyFilters();
+      });
+
+      document.querySelectorAll('.status-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeStatus = tab.dataset.status;
+          currentPage = 1;
+          applyFilters();
+          captureListState();
+        });
+      });
+      selectAll.addEventListener('change', () => {
+        rowChecks.forEach((checkbox) => {
+          if (!checkbox.closest('tr').hidden) checkbox.checked = selectAll.checked;
+        });
+        updateSelectionActions();
+      });
+      rowChecks.forEach((checkbox) => {
+        checkbox.addEventListener('change', updateSelectionActions);
+      });
+      selectionButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          if (button.id === 'mergeSplitOrdersBtn') {
+            openMergeSplitDrawer();
+            return;
+          }
+          const count = checkedVisibleCount();
+          showToast(button.textContent + '：已选择 ' + count + ' 个订单');
+        });
+      });
+      document.getElementById('mergeDrawerClose')?.addEventListener('click', closeMergeSplitDrawer);
+      tbody.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-view-new-version]');
+        if (!trigger) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openNewVersionDrawer(trigger.dataset.viewNewVersion);
+      });
+      newVersionDrawerClose?.addEventListener('click', closeNewVersionDrawer);
+      newVersionDrawer?.addEventListener('click', (event) => { if (event.target === newVersionDrawer) closeNewVersionDrawer(); });
+      submitNewVersionBtn?.addEventListener('click', () => {
+        if (!activeNewVersionOrderNo) return;
+        closeNewVersionDrawer();
+        showToast('客户订单新版本已提交');
+      });
+      mergeSplitDrawer?.addEventListener('click', (event) => { if (event.target === mergeSplitDrawer) closeMergeSplitDrawer(); });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !mergeSplitDrawer.hidden) closeMergeSplitDrawer();
+        if (event.key === 'Escape' && newVersionDrawer && !newVersionDrawer.hidden) closeNewVersionDrawer();
+      });
+      mergeDrawerBody?.addEventListener('input', (event) => {
+        const input = event.target.closest('[data-merge-qty]');
+        if (!input) return;
+        const item = mergeState.items.find((entry) => entry.id === input.dataset.mergeQty);
+        if (!item) return;
+        item.quantity = Number(input.value);
+        input.classList.toggle('is-invalid', !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > item.availableValue);
+        updateMergeSummary();
+      });
+      mergeDrawerBody?.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-merge-remove]');
+        if (!remove) return;
+        mergeState.items = mergeState.items.filter((item) => item.id !== remove.dataset.mergeRemove);
+        renderMergeDrawer();
+      });
+      mergeFillLogisticsBtn?.addEventListener('click', () => {
+        if (mergeFillLogisticsBtn.disabled) return;
+        const customers = new Set(mergeState.items.map((item) => item.customer)).size;
+        const orders = new Set(mergeState.items.map((item) => item.orderNo)).size;
+        const itemCount = mergeState.items.length;
+        closeMergeSplitDrawer();
+        showToast('已创建物流需求草稿：' + customers + ' 个客户、' + orders + ' 个订单、' + itemCount + ' 个商品行');
+      });
+
+      tbody.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-fill-demand], [data-open-arrangement]');
+        if (!trigger) return;
+        const row = trigger.closest('.order-row');
+        if (!row) return;
+        const order = {
+          ...parseOrderRecord(row),
+          ...window.PrototypeData.customerOrders[row.dataset.order],
+          status: row.dataset.orderStatus,
+          arrangementStatus: row.dataset.arrangeStatus
+        };
+        if (trigger.hasAttribute('data-fill-demand')) window.CustomerOrderLogistics.fillDemand(order, showToast);
+        else window.CustomerOrderLogistics.startArrangement(order, showToast);
+      });
+
+      /* ===== 本轮变更点：状态与安排口径、新增列、行操作校验 ===== */
+      const SOURCE_MAP = {
+        'CO-20260904-BREAKBULK': ['外系统接入', 'CT-2026-0904-01'],
+        'FCO202610270010': ['外系统接入', '2102957467694845952'],
+        'FCO202610270009': ['外系统接入', '2102960421436968960'],
+        'FCO202610270008': ['外系统接入', '2102960975970095104'],
+        'FCO202610270007': ['手动创建', '--'],
+        'FCO202610270006': ['外系统接入', 'SO2026102001'],
+        'FCO202610270005': ['客户需求单', 'SR202610280018(V1.0)'],
+        'FCO202610270004': ['外系统接入', '2103654897215401984'],
+        'FCO202610270003': ['外系统接入', '2103652106571845520'],
+        'FCO202610270002': ['外系统接入', '2103886023354216448']
+      };
+      const PRODUCT_COUNT = { 'CO-20260904-BREAKBULK': 2, 'FCO202610270010': 3, 'FCO202610270002': 2 };
+
+      // 1) 状态口径：待安排页签 → 待履约；安排状态 未安排 → 待安排；确认状态无空值
+      const normalizeStatusLabels = () => {
+        const setConfirmationStatus = (row, value) => {
+          const normalized = value === '已确认' ? '已确认' : '未确认';
+          row.dataset.confirmationStatus = normalized;
+          const cell = row.querySelector('.col-confirm');
+          if (cell) cell.innerHTML = '<span class="confirm-status ' + (normalized === '已确认' ? 'confirmed' : 'pending') + '">' + normalized + '</span>';
+        };
+        const setContractStatus = (row, value) => {
+          row.dataset.contractStatus = value;
+          const cell = row.querySelector('.col-contract');
+          if (cell) cell.innerHTML = '<span class="contract-status">' + value + '</span>';
+        };
+        rows.forEach((row) => {
+          if (row.dataset.orderStatus === '待安排') {
+            row.dataset.orderStatus = '待履约';
+            const pill = row.querySelector('.status-pill');
+            if (pill) pill.textContent = '待履约';
+          }
+          if (row.dataset.arrangeStatus === '未安排') row.dataset.arrangeStatus = '待安排';
+          const current = row.querySelector('.col-confirm .confirm-status')?.textContent.trim();
+          setConfirmationStatus(row, current === '未确认' ? '未确认' : '已确认');
+        });
+        const demoRow = rows.find((row) => row.dataset.order === 'FCO202610270004');
+        if (demoRow) {
+          setConfirmationStatus(demoRow, '未确认');
+          setContractStatus(demoRow, '未生成');
+          demoRow.dataset.orderStatus = '待履约';
+          const pill = demoRow.querySelector('.status-pill');
+          if (pill) pill.textContent = '待履约';
+        }
+        const selected = window.PrototypeData?.readSelectedOrder?.();
+        if (selected) {
+          const row = rows.find((item) => item.dataset.order === selected.no);
+          if (row) {
+            setConfirmationStatus(row, selected.orderConfirmationStatus || '未确认');
+            if (selected.contract?.status) setContractStatus(row, selected.contract.status);
+          }
+        }
+      };
+      // 2) 服务要求：按服务项生成「服务要求编号 + 服务内容」；超 2 条折叠
+      const MAX_ROUTE_LINES = 2;
+      const normalizeServiceScope = (value) => {
+        const normalized = String(value || '').trim();
+        return normalized === '报关清关' ? '报关' : normalized;
+      };
+      const serviceScopesFor = (row) => {
+        const raw = row.querySelector('.col-scope')?.innerText.trim() || '';
+        return raw.split(/[、,，\s]+/).map(normalizeServiceScope).filter(Boolean);
+      };
+      const transportRequirementsFor = (row) => {
+        const routes = window.CustomerOrderLogistics.transportRoutesFor({
+          no: row.dataset.order, origin: row.dataset.origin, destination: row.dataset.destination,
+          transportType: row.dataset.transportType || '--', loadType: row.dataset.loadType
+        }, '--');
+        return routes.map((route) => ({ service: '运输', ...route }));
+      };
+      const serviceRequirementsFor = (row) => {
+        const scopes = serviceScopesFor(row);
+        const requirements = [];
+        scopes.forEach((scope) => {
+          if (scope === '运输') requirements.push(...transportRequirementsFor(row));
+          else if (scope === '报关' || scope === '仓储') requirements.push({ service: scope });
+        });
+        return requirements.map((requirement, index) => ({ ...requirement, no: index + 1 }));
+      };
+      const requirementContent = (requirement) => requirement.service === '运输'
+        ? requirement.from + ' → ' + requirement.to + '（' + requirement.type + ' ' + requirement.load + '）'
+        : requirement.service;
+      const augmentRouteCells = () => {
+        rows.forEach((row) => {
+          const cell = row.querySelector('.col-route');
+          if (!cell) return;
+          const list = serviceRequirementsFor(row);
+          const shown = list.slice(0, MAX_ROUTE_LINES);
+          const rest = list.length - shown.length;
+          cell.innerHTML = '<div class="route-cell">' + shown.map((requirement) => {
+            return '<span class="route-line"><b>服务要求' + requirement.no + '</b> <span class="route-line-content">' + requirementContent(requirement) + '</span></span>';
+          }).join('') + (rest > 0 ? '<span class="route-more">+' + rest + ' 条服务要求</span>' : '') + '</div>';
+          cell.title = list.map((requirement) => '服务要求' + requirement.no + ' ' + requirementContent(requirement)).join('\n');
+        });
+      };
+
+      // 2) 商品名称：多商品展示「首个商品名 + 等 n 种」
+      const augmentProductNames = () => {
+        rows.forEach((row) => {
+          const count = PRODUCT_COUNT[row.dataset.order];
+          const cell = row.querySelector('.col-product');
+          if (!cell || !count || count < 2) return;
+          const first = cell.innerText.trim();
+          cell.textContent = first + ' 等 ' + count + ' 种';
+          cell.title = '共 ' + count + ' 种商品，列表展示首个商品名';
+        });
+      };
+
+      // 3) 新增列：安排进度（履约进度之后）、来源类型 / 来源单号（操作列之前）
+      const augmentColumns = () => {
+        const headRow = document.querySelector('.order-table thead tr');
+        const progressTh = headRow.querySelector('.col-progress');
+        const actionTh = headRow.querySelector('.col-action');
+        if (progressTh && !headRow.querySelector('.col-arrange')) {
+          const arrangeTh = document.createElement('th');
+          arrangeTh.className = 'col-arrange';
+          arrangeTh.innerHTML = '安排进度<span class="sort">↕</span>';
+          progressTh.after(arrangeTh);
+        }
+        if (actionTh && !headRow.querySelector('.col-source')) {
+          const typeTh = document.createElement('th');
+          typeTh.className = 'col-source';
+          typeTh.innerHTML = '订单创建方式<span class="sort">↕</span>';
+          const noTh = document.createElement('th');
+          noTh.className = 'col-source col-source-no';
+          noTh.innerHTML = '创建来源单号<span class="sort">↕</span>';
+          actionTh.before(typeTh, noTh);
+        }
+        rows.forEach((row) => {
+          if (row.querySelector('.col-arrange')) return;
+          const total = row.querySelector('.col-qty')?.innerText.trim() || '--';
+          const scheduled = (row.dataset.scheduled || '0').replace(/\s+/g, ' ');
+          const progressCell = row.querySelector('.col-progress');
+          const arrangeCell = document.createElement('td');
+          arrangeCell.className = 'col-arrange';
+          arrangeCell.title = '已安排 / 总计';
+          arrangeCell.textContent = scheduled + ' / ' + total;
+          progressCell.after(arrangeCell);
+
+          const fallbackSource = SOURCE_MAP[row.dataset.order] || ['手动创建', '--'];
+          const source = [row.dataset.sourceType || fallbackSource[0], row.dataset.sourceNo || fallbackSource[1]];
+          row.dataset.sourceType = source[0];
+          const actionCell = row.querySelector('.col-action');
+          const typeCell = document.createElement('td');
+          typeCell.className = 'col-source';
+          typeCell.textContent = source[0];
+          const noCell = document.createElement('td');
+          noCell.className = 'col-source col-source-no';
+          noCell.textContent = source[1];
+          actionCell.before(typeCell, noCell);
+        });
+      };
+
+
+      const CRM_CONTRACT_STATUS_OVERRIDES = {
+        'FCO202610270006': '创建',
+        'FCO202610270005': '待审',
+        'FCO202610270004': '待签约',
+        'FCO202610270003': '签约中',
+        'FCO202610270002': '已生效',
+        'FCO202610270008': '未创建',
+        'FCO202610270007': '未创建'
+      };
+      const augmentCrmContractColumns = () => {
+        const headRow = document.querySelector('.order-table thead tr');
+        const contractTh = headRow.querySelector('.col-contract');
+        if (contractTh && !headRow.querySelector('.col-crm-contract-no')) {
+          const noTh = document.createElement('th');
+          noTh.className = 'col-crm-contract-no';
+          noTh.innerHTML = 'CRM合同号<span class="sort">↕</span>';
+          const versionTh = document.createElement('th');
+          versionTh.className = 'col-crm-contract-version';
+          versionTh.innerHTML = 'CRM合同版本<span class="sort">↕</span>';
+          contractTh.after(noTh, versionTh);
+        }
+        rows.forEach((row) => {
+          if (row.querySelector('.col-crm-contract-no')) return;
+          const currentStatus = (row.dataset.contractStatus || '').trim();
+          const status = CRM_CONTRACT_STATUS_OVERRIDES[row.dataset.order] || (currentStatus && currentStatus !== '--' ? currentStatus : '未创建');
+          row.dataset.contractStatus = status;
+          const contractCell = row.querySelector('.col-contract');
+          if (contractCell) contractCell.innerHTML = '<span class="contract-status">' + status + '</span>';
+          const noCell = document.createElement('td');
+          noCell.className = 'col-crm-contract-no';
+          const versionCell = document.createElement('td');
+          versionCell.className = 'col-crm-contract-version';
+          if (['未创建', '未生成'].includes(status)) {
+            noCell.textContent = '--';
+            versionCell.textContent = '--';
+          } else {
+            noCell.textContent = 'CRM-' + row.dataset.order.replace(/^FCO|^CO-/, '');
+            versionCell.textContent = 'V1.0';
+          }
+          contractCell?.after(noCell, versionCell);
+        });
+      };
+      normalizeStatusLabels();
+      augmentProductNames();
+      augmentRouteCells();
+      augmentColumns();
+      augmentCrmContractColumns();
+      syncRowActions();
+
+      document.getElementById('newOrderBtn')?.addEventListener('click', () => {
+        captureListState();
+        window.location.href = 'customer-order-detail-prototype.html?mode=create&sourceType=manual&from=customer-order-list';
+      });
+
+      document.querySelectorAll('[data-toast]').forEach((button) => {
+        button.addEventListener('click', () => showToast(button.dataset.toast));
+      });
+
+      restoreListState();
+      updateSelectionActions();
+    })();
+  </script>
+  <script src="../assets/ui-state.js"></script>
+  <script src="../assets/prototype-access.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
