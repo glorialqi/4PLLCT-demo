@@ -117,15 +117,13 @@
   contract.status = normalizeContractStatusForOrder(record.status, contract.status);
   contract.originalAttached = contract.status === '已生效';
 
-  function syncNewVersionIndicator(value) {
-    const normalized = String(record.newVersion || value || record.orderVersion || '1.0').replace(/^V/i, '');
-    const versionNumber = Number.parseFloat(normalized);
-    const hasNewVersion = record.hasNewVersion ?? (Boolean(record.newVersion) || (Number.isFinite(versionNumber) && versionNumber > 1));
+  function syncNewVersionIndicator() {
+    const { hasNewVersion, newVersion } = window.CustomerOrderNewVersion.getVersionInfo(record);
     const badge = document.getElementById('orderNewVersionBadge');
     const button = document.getElementById('viewNewVersionBtn');
     if (badge) {
       badge.hidden = !hasNewVersion;
-      badge.textContent = hasNewVersion ? '存在新版本 V' + normalized : '';
+      badge.textContent = hasNewVersion ? '存在新版本 ' + newVersion : '';
     }
     if (button) button.hidden = !hasNewVersion;
   }
@@ -632,8 +630,8 @@
         if (Array.isArray(rows) && rows.length) latestVersion = String(rows[rows.length - 1].version || '1.0');
       } catch (error) { /* ignore */ }
       versionControl.value = latestVersion;
-      syncNewVersionIndicator(latestVersion);
     }
+    syncNewVersionIndicator();
     const sourceTypeControl = controlByLabel('订单创建方式');
     if (sourceTypeControl && record.sourceType) {
       const recordSource = record.sourceType === '外部系统'
@@ -763,10 +761,8 @@
   document.getElementById('customerConfirmBtn')?.addEventListener('click', () => {
     confirmCustomerOrder();
   });
-  document.getElementById('viewNewVersionBtn')?.addEventListener('click', () => {
-    const historyButton = document.getElementById('historyVersionBtn');
-    if (historyButton) historyButton.click();
-    else notify('info', '当前最新版本为 V' + String(record.orderVersion || record.version || '1.0').replace(/^V/i, ''));
+  document.getElementById('viewNewVersionBtn')?.addEventListener('click', (event) => {
+    window.CustomerOrderNewVersion.open(record, event.currentTarget);
   });
   initiateSignBtn?.addEventListener('click', () => {
     if (!guardEditPermission()) return;

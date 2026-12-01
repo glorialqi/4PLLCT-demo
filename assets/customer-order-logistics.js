@@ -60,13 +60,13 @@
         routeState = JSON.parse(fields['运输线路数据'] || sessionStorage.getItem('ct:customerOrderProducts:' + order.no)) || routeState;
       } catch (error) { /* Fall back to the current order routes. */ }
     }
-    if (arrangement && !Array.isArray(routeState?.routes)) {
+    if (arrangement && !routeState?.routes?.length) {
       const { number, unit } = parseQuantityText(order.total);
-      const product = { id: "P1", name: order.goods, standardQty: number, standardUnit: unit };
+      const product = { id: 'P1', name: order.goods, standardQty: number, standardUnit: unit };
       routeState = {
         orderProducts: order.goods ? [product] : [],
         routes: transportRoutesFor(order).map((route, index) => ({
-          id: "R" + (index + 1), type: route.type, shipmentCategory: route.load,
+          id: 'R' + (index + 1), type: route.type, shipmentCategory: route.load,
           origin: route.from, destination: route.to,
           items: index === 0 && order.goods ? [product] : []
         }))

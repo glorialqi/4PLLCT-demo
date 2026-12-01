@@ -745,6 +745,7 @@
   <link rel="stylesheet" href="../assets/ui-state.css">
   <link rel="stylesheet" href="../assets/accessibility.css">
   <link rel="stylesheet" href="../assets/customer-order-logistics.css">
+  <link rel="stylesheet" href="../assets/customer-order-drawers.css">
   <link rel="stylesheet" href="../assets/customer-order-feedback.css">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
   <link rel="stylesheet" href="../assets/customer-demand.css">
@@ -910,7 +911,7 @@
 
           <div class="page-head-spacer"></div>
           <div class="head-primary-actions">
-            <button class="detail-btn" id="backToListBtn" type="button">返回</button><button class="detail-btn new-version-btn" id="viewNewVersionBtn" type="button" hidden>查看新版本</button>
+            <button class="detail-btn" id="backToListBtn" type="button">返回</button><button class="detail-btn new-version-btn" id="viewNewVersionBtn" type="button" aria-haspopup="dialog" hidden>查看新版本</button>
             <div class="detail-actions document-actions" id="detailActions">
               <button class="detail-btn" id="saveDraftBtn" type="button">保存</button>
               <button class="detail-btn outline-primary" id="submitOrderBtn" type="button">提交</button>
@@ -1573,6 +1574,7 @@
   </script>
   <script src="../assets/prototype-data.js?v=20261201d"></script>
   <script src="../assets/customer-order-logistics.js?v=20261201a"></script>
+  <script src="../assets/customer-order-new-version.js"></script>
   <script>
     (() => {
       const backToListBtn = document.getElementById('backToListBtn');
@@ -1597,7 +1599,7 @@
     })();
   </script>
   <script src="../assets/ui-state.js"></script>
-  <script src="../assets/customer-order-detail.js?v=20261201e"></script>
+  <script src="../assets/customer-order-detail.js?v=20261201f"></script>
   <script src="../assets/customer-order-contract-link.js?v=20261201d"></script>
   <script src="../assets/customer-order-feedback.js"></script>
   <script>

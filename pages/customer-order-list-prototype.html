@@ -200,18 +200,6 @@
     .row-action-menu[hidden] { display:none; }
     .row-action-menu button { width:100%; height:30px; display:flex; align-items:center; padding:0 9px; border:0; border-radius:4px; color:#475569; background:#fff; font-size:11px; white-space:nowrap; cursor:pointer; }
     .row-action-menu button:hover { color:#2563eb; background:#f4f8ff; }
-    .merge-drawer-backdrop { position:fixed; inset:0; z-index:240; display:flex; align-items:stretch; justify-content:flex-end; background:rgba(15,23,42,.42); }
-    .merge-drawer-backdrop[hidden] { display:none; }
-    .merge-drawer { width:min(820px,calc(100vw - 64px)); height:100vh; display:flex; flex-direction:column; overflow:hidden; border-left:1px solid #d9e1ec; background:#fff; box-shadow:-20px 0 54px rgba(15,23,42,.2); animation:merge-drawer-in .2s ease-out; }
-    @keyframes merge-drawer-in { from { opacity:.8; transform:translateX(28px); } to { opacity:1; transform:translateX(0); } }
-    .merge-drawer-head { min-height:68px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 20px; border-bottom:1px solid #edf1f5; }
-    .merge-drawer-title-wrap { display:flex; align-items:center; gap:11px; min-width:0; }
-    .merge-drawer-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border-radius:8px; color:#2563eb; background:#eef5ff; }
-    .merge-drawer-icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-    .merge-drawer-title { color:#172033; font-size:18px; font-weight:700; line-height:1.3; }
-    .merge-drawer-close { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:6px; color:#8a94a3; background:transparent; font-size:24px; line-height:1; cursor:pointer; }
-    .merge-drawer-close:hover { color:#475569; background:#f4f6f9; }
-    .merge-drawer-body { flex:1; overflow:auto; padding:12px 16px 14px; background:#fff; }
     .merge-route-card { margin-bottom:12px; overflow:hidden; border:1px solid #dfe6ef; border-radius:8px; background:#fff; }
     .merge-route-card:last-child { margin-bottom:0; }
     .merge-route-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:12px 14px; border-bottom:1px solid #e8edf4; background:#f8fafc; }
@@ -247,13 +235,11 @@
     .merge-item-delete:hover { color:#c62828; border-color:#efc7c2; background:#fff3f2; }
     .merge-item-delete svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
     .merge-empty { padding:54px 24px; color:#8a94a3; text-align:center; font-size:12px; }
-    .merge-drawer-foot { padding:12px 20px 16px; border-top:1px solid #edf1f5; background:#fff; }
     .merge-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:10px; color:#667386; font-size:12px; }
     .merge-summary-stats { display:inline-flex; align-items:center; min-height:28px; padding:0 9px; border:1px solid #e3e9f1; border-radius:6px; background:#f8fafc; line-height:1.4; }
     .merge-total { text-align:right; }
     .merge-total strong { margin-left:8px; color:#182235; font-size:16px; font-weight:700; }
     .merge-fill-btn { width:100%; height:38px; justify-content:center; font-size:14px; }
-    @media(max-width:760px) { .merge-drawer { width:100vw; } }
     .sticky-select { position:sticky; left:0; z-index:20; background:#fff; }
     .sticky-order { position:sticky; left:38px; z-index:20; background:#fff; }
     .sticky-consignment { position:sticky; left:218px; z-index:20; background:#fff; box-shadow:5px 0 7px -6px rgba(23,42,74,.22); }
@@ -368,6 +354,7 @@
   <link rel="stylesheet" href="../assets/ui-state.css">
   <link rel="stylesheet" href="../assets/accessibility.css">
   <link rel="stylesheet" href="../assets/customer-order-logistics.css">
+  <link rel="stylesheet" href="../assets/customer-order-drawers.css">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <style id="order-list-pagination-style">
     .detail-scroll { display:flex; flex-direction:column; overflow:hidden; }
@@ -383,44 +370,6 @@
     .order-table tbody tr.has-new-version .sticky-select,
     .order-table tbody tr.has-new-version .sticky-order { background:#fff8e6 !important; }
     .col-version { width:72px; min-width:72px; text-align:center; font-variant-numeric:tabular-nums; }
-    .new-version-drawer { width:min(1120px,calc(100vw - 48px)); }
-    .new-version-drawer .merge-drawer-body { padding:16px 18px 20px; background:#fff; }
-    .new-version-drawer-caption { display:block; margin-top:3px; color:#7b8798; font-size:11px; line-height:1.45; }
-    .new-version-help { position:relative; display:inline-grid; width:16px; height:16px; margin-left:5px; place-items:center; border:1px solid #b8c8dc; border-radius:50%; color:#64748b; background:#fff; font-size:10px; font-weight:700; line-height:1; cursor:help; vertical-align:1px; }
-    .new-version-help::after { position:absolute; z-index:20; top:calc(100% + 7px); left:-6px; width:min(360px,calc(100vw - 64px)); padding:9px 11px; border:1px solid #d6e1ef; border-radius:6px; color:#334155; background:#fff; box-shadow:0 8px 22px rgba(15,23,42,.14); content:attr(data-tooltip); font-size:11px; font-weight:400; line-height:1.6; opacity:0; pointer-events:none; transform:translateY(-2px); transition:opacity .14s ease,transform .14s ease; visibility:hidden; white-space:normal; }
-    .new-version-help:hover::after,
-    .new-version-help:focus-visible::after { opacity:1; transform:translateY(0); visibility:visible; }
-    .new-version-compare-section { margin:0 0 18px; }
-    .new-version-compare-section:last-child { margin-bottom:0; }
-    .new-version-compare-title { margin:0 0 8px; color:#344054; font-size:12px; font-weight:700; line-height:1.5; }
-    .new-version-table-wrap { overflow:auto; border:1px solid #dfe6ef; border-radius:7px; background:#fff; }
-    .new-version-compare-table { width:100%; min-width:720px; border-collapse:collapse; table-layout:fixed; font-size:12px; }
-    .new-version-compare-table th,
-    .new-version-compare-table td { padding:10px 12px; border-bottom:1px solid #eef2f7; text-align:left; vertical-align:top; line-height:1.55; }
-    .new-version-compare-table th { color:#64748b; background:#f8fafc; font-size:11px; font-weight:600; white-space:nowrap; }
-    .new-version-compare-table tbody tr:last-child td { border-bottom:0; }
-    .new-version-compare-table tbody td:first-child { color:#40536a; font-weight:600; }
-    .new-version-compare-table tbody td:last-child { color:#1f2937; font-weight:600; }
-    .new-version-compare-table .field-col { width:27%; }
-    .new-version-compare-table tr.is-new-version td { background:#effcf5; }
-    .new-version-product-table { min-width:920px; }
-    .new-version-product-table th:nth-child(1) { width:104px; }
-    .new-version-product-table th:nth-child(2) { width:170px; }
-    .new-version-product-table th:nth-child(3) { width:130px; }
-    .new-version-product-table th:nth-child(4) { width:150px; }
-    .new-version-product-table th:nth-child(5) { width:190px; }
-    .new-version-product-table th:nth-child(6) { width:180px; }
-    .new-version-version-chip { display:inline-flex; align-items:center; height:22px; padding:0 7px; border:1px solid #cfe0ff; border-radius:4px; color:#2563eb; background:#f3f7ff; font-size:11px; font-weight:600; white-space:nowrap; }
-    .new-version-change-tag { display:inline-flex; align-items:center; height:20px; margin-top:5px; padding:0 6px; border:1px solid; border-radius:4px; font-size:10px; font-weight:600; line-height:1; }
-    .new-version-change-tag.is-before { color:#a16207; border-color:#f1d48b; background:#fff8dd; }
-    .new-version-change-tag.is-changed { color:#c2410c; border-color:#fdba74; background:#fff3e8; }
-    .new-version-change-tag.is-added { color:#047857; border-color:#a7dfc6; background:#ecfdf5; }
-    .new-version-change-tag.is-removed { color:#b42318; border-color:#f5b7b1; background:#fff1f0; }
-    .new-version-product-name { color:#243244; font-weight:650; }
-    .new-version-product-muted { display:block; margin-top:2px; color:#7b8798; font-size:11px; font-weight:400; }
-    .new-version-product-strong { color:#1f2937; font-weight:650; }
-    .new-version-drawer-foot { display:flex; justify-content:flex-end; }
-    .new-version-drawer-foot .btn { min-width:88px; }
   </style></head>
 <body>
 <h1 class="sr-only">客户订单列表</h1>
@@ -598,24 +547,9 @@
     </aside>
   </div>
 
-  <div class="merge-drawer-backdrop" id="newVersionDrawer" hidden>
-    <aside class="merge-drawer new-version-drawer" role="dialog" aria-modal="true" aria-labelledby="newVersionDrawerTitle">
-      <header class="merge-drawer-head">
-        <div class="merge-drawer-title-wrap">
-          <span class="merge-drawer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l4 4v13H6z"/><path d="M15 3.5v4h4M9 12h6M9 16h4"/></svg></span>
-          <div><h2 class="merge-drawer-title" id="newVersionDrawerTitle">查看新版本<span class="new-version-help" tabindex="0" role="img" aria-label="来源系统 SSP 完成版本维护后生成客户订单新版本。列表仍展示执行中的版本，以下仅展示有变化的字段及商品明细。" data-tooltip="来源系统 SSP 完成版本维护后生成客户订单新版本。列表仍展示执行中的版本，以下仅展示有变化的字段及商品明细。">?</span></h2><span class="new-version-drawer-caption" id="newVersionDrawerCaption"></span></div>
-        </div>
-        <button class="merge-drawer-close" id="newVersionDrawerClose" type="button" aria-label="关闭新版本">×</button>
-      </header>
-      <div class="merge-drawer-body" id="newVersionDrawerBody"></div>
-      <footer class="merge-drawer-foot new-version-drawer-foot">
-        <button class="btn primary" id="submitNewVersionBtn" type="button">提交</button>
-      </footer>
-    </aside>
-  </div>
-
   <script src="../assets/prototype-data.js?v=20261201d"></script>
   <script src="../assets/customer-order-logistics.js?v=20261201a"></script>
+  <script src="../assets/customer-order-new-version.js"></script>
 <script>
   (() => {
     const tbody = document.querySelector('#orderTable tbody');
@@ -643,14 +577,12 @@
       const confirmed = record.orderConfirmationStatus === '已确认';
       const progressQty = record.status === '已完结' ? 80 : (record.status === '履约中' ? 40 : 0);
       const contractStatus = record.contract?.status || '未生成';
-      const hasNewVersion = Boolean(record.hasNewVersion) || Number.parseFloat(record.orderVersion || 0) > 1;
-      const activeVersion = String(record.activeVersion || '1.0').replace(/^V/i, '');
-      const newVersion = String(record.newVersion || record.orderVersion || '2.0').replace(/^V/i, '');
+      const { hasNewVersion, activeVersion, newVersion, newVersionStatus, sourceSystem } = window.CustomerOrderNewVersion.getVersionInfo(record);
       const createdAt = '2026-12-01 ' + String(9 + Math.floor(index / 4)).padStart(2, '0') + ':' + String(10 + (index % 4) * 10).padStart(2, '0');
-      return '<tr class="order-row' + (hasNewVersion ? ' has-new-version' : '') + '" data-arrange-status="' + arrangeStatus + '" data-status="' + dataStatus + '" data-order="' + esc(no) + '" data-source-type="客户需求单" data-source-no="XQ202610280031" data-source-category="服务要求" data-customer-type="内部客户" data-project="GT26Y0222" data-consignment="XQ202610280031" data-order-status="' + esc(record.status) + '" data-contract-status="' + esc(contractStatus) + '" data-origin="厦门" data-destination="Klang Westport" data-transport-type="水运" data-load-type="件杂" data-scheduled="' + progressQty + ' 吨" data-unscheduled="' + (80 - progressQty) + ' 吨" data-creator="李琛" data-created-at="' + createdAt + '" data-modified-by="李琛" data-modified-at="' + createdAt + '" data-version="V' + esc(activeVersion) + '" data-has-new-version="' + (hasNewVersion ? '是' : '否') + '" data-new-version="V' + esc(newVersion) + '" data-new-version-status="创建" data-version-source="SSP">' +
+      return '<tr class="order-row' + (hasNewVersion ? ' has-new-version' : '') + '" data-arrange-status="' + arrangeStatus + '" data-status="' + dataStatus + '" data-order="' + esc(no) + '" data-source-type="客户需求单" data-source-no="XQ202610280031" data-source-category="服务要求" data-customer-type="内部客户" data-project="GT26Y0222" data-consignment="XQ202610280031" data-order-status="' + esc(record.status) + '" data-contract-status="' + esc(contractStatus) + '" data-origin="厦门" data-destination="Klang Westport" data-transport-type="水运" data-load-type="件杂" data-scheduled="' + progressQty + ' 吨" data-unscheduled="' + (80 - progressQty) + ' 吨" data-creator="李琛" data-created-at="' + createdAt + '" data-modified-by="李琛" data-modified-at="' + createdAt + '" data-version="' + esc(activeVersion) + '" data-has-new-version="' + (hasNewVersion ? '是' : '否') + '" data-new-version="' + esc(newVersion) + '" data-new-version-status="' + esc(newVersionStatus) + '" data-version-source="' + esc(sourceSystem) + '">' +
         '<td class="col-check sticky-select"><input type="checkbox" class="row-check" aria-label="选择 ' + esc(no) + '"></td>' +
         '<td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=' + encodeURIComponent(no) + '&from=customer-order-list">' + esc(no) + '</a></td>' +
-        '<td class="col-version">V' + esc(activeVersion) + '</td>' +
+        '<td class="col-version">' + esc(activeVersion) + '</td>' +
         '<td class="col-status"><span class="status-pill ' + statusClass + '">' + esc(record.status) + '</span></td>' +
         '<td class="col-confirm"><span class="confirm-status ' + (confirmed ? 'confirmed' : 'pending') + '">' + (confirmed ? '已确认' : '未确认') + '</span></td>' +
         '<td class="col-customer">昌富利（厦门）有限公司</td>' +
@@ -664,7 +596,7 @@
         '<td class="col-person">李琛</td><td class="col-company">厦门建发生生物流有限公司</td><td class="col-department">钢材一部</td>' +
         '<td class="col-created"><div class="creator-info-cell"><span>李琛</span><small>' + createdAt + '</small></div></td>' +
         '<td class="col-person">李琛</td><td class="col-time">' + createdAt + '</td>' +
-        '<td class="col-action"><div class="row-actions">' + (hasNewVersion ? '<button class="row-action row-action-link" type="button" data-view-new-version="' + esc(no) + '">查看新版本</button>' : '') + '</div></td>' +
+        '<td class="col-action"><div class="row-actions">' + (hasNewVersion ? '<button class="row-action row-action-link" type="button" aria-haspopup="dialog" data-view-new-version="' + esc(no) + '">查看新版本</button>' : '') + '</div></td>' +
       '</tr>';
     }).join('');
   })();
@@ -763,97 +695,6 @@
       const prevPageBtn = document.getElementById('prevPageBtn');
       const nextPageBtn = document.getElementById('nextPageBtn');
       const pageSizeSelect = document.getElementById('pageSizeSelect');
-
-      const newVersionDrawer = document.getElementById('newVersionDrawer');
-      const newVersionDrawerBody = document.getElementById('newVersionDrawerBody');
-      const newVersionDrawerClose = document.getElementById('newVersionDrawerClose');
-      const submitNewVersionBtn = document.getElementById('submitNewVersionBtn');
-      let activeNewVersionOrderNo = '';
-      const escapeNewVersionText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-
-      const renderNewVersionDrawer = (row) => {
-        if (!row || !newVersionDrawerBody) return;
-        const orderNo = row.dataset.order || '--';
-        const orderStatus = row.dataset.orderStatus || '--';
-        const activeVersion = row.dataset.version || 'V1.0';
-        const newVersion = row.dataset.newVersion || 'V2.0';
-        const newVersionStatus = row.dataset.newVersionStatus || '创建';
-        const sourceSystem = row.dataset.versionSource || 'SSP';
-        const customer = row.querySelector('.col-customer')?.innerText.trim() || '--';
-        const submittedAt = orderNo.endsWith('017') ? '2026-12-01 14:40' : '2026-12-01 14:30';
-        const caption = document.getElementById('newVersionDrawerCaption');
-        if (caption) caption.textContent = orderNo + ' · 来源系统 ' + sourceSystem + ' · 版本下发时间：' + submittedAt;
-
-        const fieldGroups = [
-          {
-            title: '客户与4PL组织信息',
-            fields: [
-              ['客户联系人', '崔孟妍', '李娟'],
-              ['客户联系人邮箱', 'CMY@chinacnd.com', 'LJ@chinacnd.com']
-            ]
-          },
-          {
-            title: '服务与运输要求',
-            fields: [
-              ['目的港', 'Klang Westport', 'Port Klang'],
-              ['卸货条款', 'LO', 'LINER TERMS'],
-              ['佣金比例', '10%', '12%'],
-              ['邮件接收人 + 邮箱', '崔孟妍（CMY@chinacnd.com）、李娟（LJ@chinacnd.com）', '李娟（LJ@chinacnd.com）']
-            ]
-          }
-        ];
-        const fieldSections = fieldGroups.map((group) => {
-          const rows = group.fields
-            .filter(([, before, after]) => String(before) !== String(after))
-            .map(([field, before, after]) =>
-              '<tr><td>' + escapeNewVersionText(field) + '</td><td>' + escapeNewVersionText(before || '--') + '</td><td>' + escapeNewVersionText(after || '--') + '</td></tr>'
-            ).join('');
-          if (!rows) return '';
-          return '<section class="new-version-compare-section">' +
-            '<h3 class="new-version-compare-title">' + escapeNewVersionText(group.title) + '</h3>' +
-            '<div class="new-version-table-wrap"><table class="new-version-compare-table"><thead><tr><th class="field-col">字段</th><th>变更前（' + escapeNewVersionText(activeVersion) + ' 执行中）</th><th>变更后（' + escapeNewVersionText(newVersion + ' ' + newVersionStatus) + '）</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-          '</section>';
-        }).join('');
-
-        const products = [
-          { version: activeVersion + ' · 执行中', changeType: '变更前', name: '花纹卷板', description: '花纹卷板--', nameEn: 'Checkered Steel Coil', qty: '80', unit: '吨', packageQty: '80', packageUnit: '吨', pieceWeight: '10吨', spec: '1', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '545', amount: '43,600.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
-          { version: newVersion + ' · ' + newVersionStatus, changeType: '变更', name: '花纹卷板', description: '花纹卷板--', nameEn: 'Checkered Steel Coil', qty: '100', unit: '吨', packageQty: '100', packageUnit: '吨', pieceWeight: '10吨', spec: '1', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '545', amount: '54,500.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
-          { version: activeVersion + ' · 执行中', changeType: '删除', name: '彩涂卷板', description: '彩涂卷板--', nameEn: 'Color-coated Steel Coil', qty: '30', unit: '吨', packageQty: '30', packageUnit: '吨', pieceWeight: '8吨', spec: '1.2', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '600', amount: '18,000.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' },
-          { version: newVersion + ' · ' + newVersionStatus, changeType: '新增', name: '镀锌卷板', description: '镀锌卷板--', nameEn: 'Galvanized Steel Coil', qty: '20', unit: '吨', packageQty: '20', packageUnit: '吨', pieceWeight: '9吨', spec: '1.5', layerHeight: '--', overRate: '10%', underRate: '10%', unitPrice: '580', amount: '11,600.00', currency: '人民币', contractNo: 'FGQXE230927QDC-AC-CFL', contractType: '销售合同' }
-        ];
-        const changeClass = (type) => type === '新增' ? 'is-added' : type === '删除' ? 'is-removed' : type === '变更' ? 'is-changed' : 'is-before';
-        const productRows = products.map((item) =>
-          '<tr class="' + (String(item.version).indexOf(newVersion) === 0 ? 'is-new-version' : '') + '">' +
-            '<td><span class="new-version-version-chip">' + escapeNewVersionText(item.version) + '</span><br><span class="new-version-change-tag ' + changeClass(item.changeType) + '">' + escapeNewVersionText(item.changeType) + '</span></td>' +
-            '<td><strong class="new-version-product-name">' + escapeNewVersionText(item.name) + '</strong><span class="new-version-product-muted">' + escapeNewVersionText(item.description) + '</span><span class="new-version-product-muted">' + escapeNewVersionText(item.nameEn) + '</span></td>' +
-            '<td><strong>' + escapeNewVersionText(item.qty) + ' ' + escapeNewVersionText(item.unit) + '</strong><span class="new-version-product-muted">包装 ' + escapeNewVersionText(item.packageQty) + ' ' + escapeNewVersionText(item.packageUnit) + '</span></td>' +
-            '<td><span>单件重量 ' + escapeNewVersionText(item.pieceWeight) + '</span><span class="new-version-product-muted">规格 ' + escapeNewVersionText(item.spec) + '</span><span class="new-version-product-muted">层高 ' + escapeNewVersionText(item.layerHeight) + '</span></td>' +
-            '<td><span>溢装 ' + escapeNewVersionText(item.overRate) + ' / 短装 ' + escapeNewVersionText(item.underRate) + '</span><span class="new-version-product-muted">单价 ' + escapeNewVersionText(item.unitPrice) + '</span><strong class="new-version-product-muted">金额 ' + escapeNewVersionText(item.amount) + ' ' + escapeNewVersionText(item.currency) + '</strong></td>' +
-            '<td><span>' + escapeNewVersionText(item.contractNo) + '</span><span class="new-version-product-muted">' + escapeNewVersionText(item.contractType) + '</span></td>' +
-          '</tr>'
-        ).join('');
-
-        newVersionDrawerBody.innerHTML =
-          fieldSections +
-          '<section class="new-version-compare-section">' +
-            '<h3 class="new-version-compare-title">商品明细（列表）</h3>' +
-            '<div class="new-version-table-wrap"><table class="new-version-compare-table new-version-product-table" aria-label="商品明细版本对比"><thead><tr><th>版本/变更</th><th>商品信息</th><th>数量/包装</th><th>重量/规格</th><th>费率/金额</th><th>合同信息</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
-          '</section>';
-      };
-      const openNewVersionDrawer = (orderNo) => {
-        const row = rows.find((item) => item.dataset.order === orderNo);
-        if (!row || !newVersionDrawer) return;
-        activeNewVersionOrderNo = orderNo;
-        renderNewVersionDrawer(row);
-        newVersionDrawer.hidden = false;
-        newVersionDrawerClose?.focus();
-      };
-
-      const closeNewVersionDrawer = () => {
-        if (!newVersionDrawer || newVersionDrawer.hidden) return;
-        newVersionDrawer.hidden = true;
-        activeNewVersionOrderNo = '';
-      };
 
       const showToast = (message) => {
         clearTimeout(toastTimer);
@@ -1407,19 +1248,12 @@
         if (!trigger) return;
         event.preventDefault();
         event.stopPropagation();
-        openNewVersionDrawer(trigger.dataset.viewNewVersion);
-      });
-      newVersionDrawerClose?.addEventListener('click', closeNewVersionDrawer);
-      newVersionDrawer?.addEventListener('click', (event) => { if (event.target === newVersionDrawer) closeNewVersionDrawer(); });
-      submitNewVersionBtn?.addEventListener('click', () => {
-        if (!activeNewVersionOrderNo) return;
-        closeNewVersionDrawer();
-        showToast('客户订单新版本已提交');
+        const order = window.PrototypeData.customerOrders[trigger.dataset.viewNewVersion];
+        window.CustomerOrderNewVersion.open(order, trigger);
       });
       mergeSplitDrawer?.addEventListener('click', (event) => { if (event.target === mergeSplitDrawer) closeMergeSplitDrawer(); });
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !mergeSplitDrawer.hidden) closeMergeSplitDrawer();
-        if (event.key === 'Escape' && newVersionDrawer && !newVersionDrawer.hidden) closeNewVersionDrawer();
       });
       mergeDrawerBody?.addEventListener('input', (event) => {
         const input = event.target.closest('[data-merge-qty]');
