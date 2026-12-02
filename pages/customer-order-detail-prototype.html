@@ -30,10 +30,6 @@
     .page-title-status { min-height:22px !important; padding:0 8px !important; border-radius:11px !important; font-size:10px !important; font-weight:600; }
     .page-title-order-number { margin-left:2px; color:#526176; font-size:11px; font-weight:600; letter-spacing:0; }
     .page-title-group .order-quick-statuses { margin-left:auto; }
-    .page-title-group .detail-view-tabs { height:34px !important; margin-left:8px; padding:3px !important; border:1px solid #d5e2f3 !important; border-radius:8px !important; background:#eef4fc !important; gap:3px !important; }
-    .customer-workbench .page-title-group .detail-view-tab { height:28px; padding:0 16px; border-radius:6px; color:#526176 !important; font-size:12px !important; font-weight:600 !important; }
-    .customer-workbench .page-title-group .detail-view-tab:hover { color:#2563eb !important; background:#fff !important; }
-    .customer-workbench .page-title-group .detail-view-tab.active { color:#fff !important; background:#2563eb !important; box-shadow:0 2px 5px rgba(37,99,235,.2) !important; }
     .page-title svg { width: 16px; height: 16px; color: #64748b; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .page-head-spacer { flex: 1; }
     .detail-btn { height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border: 1px solid #d9dee7; border-radius: 6px; background: #fff; color: #334155; font-size: 12px; white-space: nowrap; cursor: pointer; transition: .15s ease; }
@@ -233,7 +229,10 @@
     .order-route-items th:nth-child(19), .order-route-items td:nth-child(19) { width:140px; }
     .order-route-items th:nth-child(20), .order-route-items td:nth-child(20) { width:160px; }
     .order-route-items th:nth-child(21), .order-route-items td:nth-child(21) { width:120px; }
-    .order-route-items th:nth-child(22), .order-route-items td:nth-child(22) { width:104px, text-align:center; }
+    .order-product-table th[data-product-column="tradeContractNo"] { width:160px; }
+    .order-product-table th[data-product-column="tradeContractType"] { width:120px; }
+    .order-product-table th[data-product-column="heightDescription"] { width:120px; }
+    .order-product-table th[data-product-column="cargoDescription"] { width:104px; }
     .order-route-block-actions { display:flex; align-items:center; gap:6px; }
     .order-route-billed { display:grid; grid-template-columns:minmax(0,1fr) 66px; gap:4px; }
     .order-business-estimates { margin-top:14px; }
@@ -305,6 +304,30 @@
     .order-route-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 18px; color:#526176; font-size:11px; }
     .order-route-preview-note { margin-top:7px; padding:7px 9px; border-radius:4px; background:#f5f3ff; color:#6d28d9; font-size:11px; }
     .order-route-preview-foot { display:flex; justify-content:flex-end; gap:8px; padding:12px 17px; border-top:1px solid #eef1f5; background:#fff; }
+    .order-product-dialog { margin:auto; padding:0; color:var(--ui-text); }
+    .order-product-dialog:not([open]) { display:none; }
+    .order-product-dialog::backdrop { background:rgba(15,23,42,.45); }
+    .order-product-dialog .order-route-preview-title { margin:0; }
+    .order-product-dialog > form:not([hidden]) { display:flex; flex-direction:column; min-height:0; }
+    .order-product-dialog .order-route-preview-body { background:#fff; }
+    .order-product-dialog .order-route-preview-foot { flex-shrink:0; }
+    .order-product-dialog[data-mode="maintenance"] { width:calc(100vw - 24px); max-width:none; max-height:calc(100dvh - 24px); }
+    .order-product-maintenance-body { display:flex; flex-direction:column; min-height:0; }
+    .order-product-maintenance-toolbar { display:flex; justify-content:flex-end; margin-bottom:12px; }
+    .order-product-maintenance-body .order-route-items-wrap { min-height:0; overflow:auto; }
+    .order-product-maintenance-table thead th { position:sticky; top:0; z-index:3; }
+    .order-product-maintenance-table :is(th, td):first-child { width:168px; }
+    .order-product-maintenance-table thead th:is(:first-child, :nth-child(2)) { z-index:5; }
+    .order-product-maintenance-table :is(th, td):last-child { position:sticky; right:0; z-index:3; width:196px; background:var(--ui-surface); }
+    .order-product-maintenance-table thead th:last-child { z-index:5; background:var(--ui-surface-muted); }
+    .order-product-delete-inline { margin:0 0 6px; color:var(--ui-text-secondary); font-size:12px; text-align:center; }
+    .order-product-editor-hint { margin:0 0 12px; color:var(--ui-text-secondary); font-size:12px; }
+    .order-product-editor-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:12px; }
+    .order-product-editor-field { display:grid; gap:5px; min-width:0; color:var(--ui-text-secondary); font-size:12px; }
+    .order-product-editor-field .required { margin-left:3px; color:var(--ui-danger); }
+    #orderProductMaintenance .control:is([readonly], :disabled) { background:var(--order-readonly-field-background, #f4f6f8) !important; color:var(--ui-text-secondary) !important; opacity:1 !important; }
+    .order-product-confirmation { width:min(460px,calc(100vw - 48px)); }
+    .order-product-confirmation .order-route-preview-body { font-size:13px; line-height:1.6; }
     .order-flow-backdrop { position:fixed; inset:0; z-index:140; display:flex; justify-content:flex-end; background:rgba(15,23,42,.28); }
     .order-flow-backdrop[hidden] { display:none; }
     .order-flow-drawer { position:relative; width:min(720px,calc(100vw - 180px)); height:100vh; overflow:hidden; border-left:1px solid #dbe4ef; background:#f7f9fc; box-shadow:-18px 0 48px rgba(15,23,42,.18); animation:order-flow-slide-in .22s ease-out; }
@@ -660,7 +683,7 @@
     .order-product-picker-table-full td:nth-child(2) { position:sticky; left:38px; z-index:2; min-width:180px; background:#fff; box-shadow:1px 0 0 #eef2f7; }
     .order-product-picker-table-full th:nth-child(2) { z-index:5; background:#f8fafc; }
     .order-product-picker-table-full td:nth-child(3) { min-width:170px; max-width:190px; white-space:normal; }
-    .order-product-picker-table-full td:nth-child(14) { min-width:150px; }
+    .order-product-picker-table-full th[data-product-column="heightDescription"] { min-width:150px; }
     .order-product-picker-edit { height:30px; padding:0 7px; border:1px solid #d9e1ec; border-radius:5px; color:#334155; background:#fff; font-family:inherit; font-size:11px; box-sizing:border-box; }
     input.order-product-picker-edit { width:82px; text-align:right; font-variant-numeric:tabular-nums; }
     select.order-product-picker-edit { width:76px; }
@@ -727,7 +750,6 @@
     .order-product-table .service-product-inline-input[readonly] { color:#64748b; background:#f4f6f8; cursor:default; }
     .order-product-table .control[readonly],
     .order-product-table select.control:disabled { background:#f4f6f8 !important; color:#64748b !important; border-color:#e2e7ef !important; opacity:1 !important; cursor:default; }
-    body[data-order-readonly="true"] [data-order-product-action="add"],
     body[data-order-readonly="true"] [data-order-product-picker],
     body[data-order-readonly="true"] [data-service-product-edit],
     body[data-order-readonly="true"] [data-service-product-remove] { display:none !important; }
@@ -746,7 +768,7 @@
   <link rel="stylesheet" href="../assets/accessibility.css">
   <link rel="stylesheet" href="../assets/customer-order-logistics.css">
   <link rel="stylesheet" href="../assets/customer-order-drawers.css">
-  <link rel="stylesheet" href="../assets/customer-order-feedback.css?v=20261202b">
+  <link rel="stylesheet" href="../assets/customer-order-feedback.css?v=20261202d">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
   <link rel="stylesheet" href="../assets/customer-demand.css">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -795,6 +817,8 @@
       text-align: center !important;
     }
     .order-product-row-actions { flex-wrap: nowrap; white-space: nowrap; }
+    #orderProductsSection .is-manual-product-table .order-product-table :is(th, td):last-child { position:sticky; right:0; z-index:3; width:128px !important; min-width:128px !important; max-width:128px !important; background:var(--ui-surface); }
+    #orderProductsSection .is-manual-product-table .order-product-table th:last-child { z-index:5; background:var(--ui-surface-muted); }
   </style>  <style id="new-version-reminder-style">
     .new-version-badge { display:inline-flex; min-height:24px; align-items:center; padding:0 9px; border:1px solid #f2c36b; border-radius:12px; color:#9a5b00; background:#fff6df; font-size:11px; font-weight:700; white-space:nowrap; }
     .new-version-badge[hidden], .new-version-btn[hidden] { display:none !important; }
@@ -899,19 +923,15 @@
       <h1 class="sr-only">客户订单新增</h1>
       <h2 class="sr-only">业务表单</h2>
       <div data-ui-form-alert hidden></div>
-        <div class="page-head">
+        <div class="page-head" id="orderPageHead">
           <div class="page-title-group">
             <div class="page-title">客户订单新增<span class="new-version-badge" id="orderNewVersionBadge" hidden></span><span class="page-title-status order-status-chip" id="orderTitleStatusField" data-status="创建">创建</span><span class="page-title-status order-status-chip" id="orderTitleConfirmationStatusField" data-order-confirmation-status-field data-status="未确认">未确认</span><span class="page-title-order-number" id="orderOverviewNumber" hidden></span><svg><use href="#p-link"/></svg></div>
-
-            <div class="detail-view-tabs title-view-tabs" role="tablist" aria-label="订单详情视图">
-            <button class="detail-view-tab active" id="orderInfoTab" type="button" role="tab" aria-selected="true" aria-controls="orderInfoView" data-detail-tab="order">订单信息</button>
-            <button class="detail-view-tab" id="feedbackTab" type="button" role="tab" aria-selected="false" aria-controls="feedbackView" data-detail-tab="feedback" tabindex="-1">履约反馈</button>
-          </div>
           </div>
 
           <div class="page-head-spacer"></div>
           <div class="head-primary-actions" id="orderHeadActions">
             <button class="detail-btn" id="backToListBtn" type="button">返回</button><button class="detail-btn new-version-btn" id="viewNewVersionBtn" type="button" aria-haspopup="dialog" hidden>查看新版本</button>
+            <button class="detail-btn outline-primary" id="openOrderFeedbackBtn" type="button" aria-controls="feedbackView" hidden>履约反馈</button>
             <div class="detail-actions document-actions" id="detailActions">
               <button class="detail-btn" id="saveDraftBtn" type="button">保存</button>
               <button class="detail-btn outline-primary" id="submitOrderBtn" type="button">提交</button>
@@ -944,7 +964,7 @@
           <span id="orderArrangementStatusField" data-order-arrangement-status-field></span>
           <span id="orderContractOverviewStatus"></span>
         </div>
-        <div class="detail-view" id="orderInfoView" role="tabpanel" aria-labelledby="orderInfoTab">
+        <div class="detail-view" id="orderInfoView">
 
           <section class="detail-section" id="organizationSection" data-collapsible-section aria-labelledby="org-title">
             <div class="detail-section-head"><div class="detail-section-title" id="org-title"><svg><use href="#p-down"/></svg>组织信息</div></div>
@@ -1038,7 +1058,9 @@
         <section class="detail-section" id="orderProductsSection" data-collapsible-section aria-labelledby="order-products-title">
           <div class="detail-section-head order-products-section-head">
             <div class="detail-section-title" id="order-products-title"><svg><use href="#p-package"/></svg>商品明细</div>
-            <div class="order-route-head-actions"><button class="detail-btn outline-primary" id="addOrderProductBtn" type="button" data-order-product-action="add">+ 添加商品</button></div>
+            <div class="order-route-head-actions">
+              <button class="detail-btn outline-primary" id="maintainOrderProductsBtn" type="button" data-order-product-action="maintain" aria-haspopup="dialog" hidden>维护商品</button>
+            </div>
           </div>
           <div class="detail-section-body"><div id="orderProductsHost"></div></div>
         </section>
@@ -1048,7 +1070,6 @@
             <div class="detail-section-title" id="order-routes-title"><svg><use href="#p-truck"/></svg>运输服务要求</div>
             <div class="order-route-anchor-tabs" id="orderRouteAnchorTabs" role="tablist" aria-label="运输服务要求快速定位"></div>
             <div class="order-route-head-actions">
-              <button class="detail-btn outline-primary" id="orderRouteFeedbackBtn" type="button" data-route-action="feedback" hidden>履约反馈</button>
               <button class="detail-btn outline-primary" type="button" data-route-action="add-route" data-route-type="汽运">+ 添加服务要求</button>
             </div>
           </div>
@@ -1320,38 +1341,14 @@
           </div>
         </section>
 
-        <section class="detail-view feedback-view" id="feedbackView" role="tabpanel" aria-labelledby="feedbackTab" hidden>
-          <details class="feedback-overview feedback-entrust" id="feedbackEntrust">
-            <summary><span class="feedback-title">运输委托信息</span><span id="feedbackEntrustReference" class="feedback-version"></span></summary>
-            <dl class="feedback-field-grid" id="feedbackEntrustFields"></dl>
-          </details>
+        <section class="detail-view feedback-view" id="feedbackView" aria-labelledby="orderFeedbackHeading" hidden>
+          <header class="page-head">
+            <h2 class="feedback-title" id="orderFeedbackHeading" tabindex="-1">履约反馈</h2>
+            <span class="page-title-order-number" id="feedbackOrderNo"></span>
+            <div class="page-head-spacer"></div>
+            <button class="detail-btn" id="backToOrderDetailBtn" type="button">返回订单详情</button>
+          </header>
           <div class="feedback-route-tabs" id="feedbackRouteTabs" role="tablist" aria-label="履约线路"></div>
-          <div class="feedback-overview feedback-work-toolbar">
-            <div class="feedback-route-toolbar">
-              <div class="feedback-route-actionbar">
-                <div class="feedback-route-meta">
-                  <span>发布状态 <strong id="feedbackReleaseState">待反馈</strong></span>
-                  <span>版本 <strong id="feedbackVersion">V1.2</strong></span>
-                  <span id="feedbackUpdatedAt">最后更新 2026-11-12 16:22</span>
-                </div>
-                <div class="feedback-route-actions">
-                  <div class="feedback-route-action-group">
-                    <button class="detail-btn outline-primary" type="button" data-feedback-edit="booking">订舱登记</button>
-                    <button class="detail-btn outline-primary" type="button" data-feedback-edit="vessel">船舶信息</button>
-                  </div>
-                  <div class="feedback-route-action-group">
-                    <button class="detail-btn outline-primary" id="startAcceptanceBtn" type="button">发起验收申请</button>
-                    <button class="detail-btn outline-primary" id="viewAcceptanceBtn" type="button">查看验收申请</button>
-                    <button class="detail-btn outline-primary" id="selectSupplierFeedbackBtn" type="button">拷贝下游供应商反馈</button>
-                  </div>
-                  <div class="feedback-route-action-group">
-                    <button class="detail-btn" id="uploadAttachmentBtn" type="button">附件</button>
-                    <button class="detail-btn" id="viewFeedbackRecordsBtn" type="button">查看反馈记录</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
           <div class="feedback-main-grid">
             <section class="feedback-detail" aria-labelledby="feedbackCargoTitle">
               <div class="feedback-work-head">
@@ -1369,7 +1366,14 @@
               </div>
             </section>
             <section class="feedback-detail" aria-labelledby="feedbackDetailTitle">
-              <div class="feedback-work-head"><h2 class="feedback-detail-title" id="feedbackDetailTitle">反馈明细</h2><div class="feedback-route-actions"><button class="detail-btn primary" id="feedbackAddVesselBtn" type="button">新增船舶</button></div></div>
+              <div class="feedback-work-head">
+                <h2 class="feedback-detail-title" id="feedbackDetailTitle">反馈明细</h2>
+                <div class="feedback-route-actions">
+                  <button class="detail-btn primary" id="feedbackAddVesselBtn" type="button">新增船舶</button>
+                  <button class="detail-btn outline-primary" id="selectSupplierFeedbackBtn" type="button">拷贝下游供应商反馈</button>
+                  <button class="detail-btn" id="uploadAttachmentBtn" type="button">附件</button>
+                </div>
+              </div>
               <div class="feedback-vessel-summary" id="feedbackVesselSummary">
                 <div class="feedback-vessel-strip">
                   <div class="feedback-vessel-identity" id="feedbackVesselIdentity"></div>
@@ -1377,7 +1381,6 @@
                     <button class="detail-btn" id="feedbackVesselHistoryBtn" type="button">邮件历史</button>
                     <button class="detail-btn outline-primary" id="declareVesselBtn" type="button">宣船</button>
                     <button class="detail-btn danger" id="cancelDeclarationBtn" type="button" hidden>取消宣船</button>
-                    <button class="detail-btn outline-primary" id="feedbackVesselConfirmBtn" type="button">手动确认</button>
                     <button class="detail-btn danger" id="feedbackRemoveVesselBtn" type="button">删除</button>
                     <button class="detail-btn" id="feedbackEditVesselBtn" type="button" data-feedback-edit="vessel">编辑</button>
                   </div>
@@ -1550,6 +1553,46 @@
     </section>
   </div>
 
+  <dialog class="order-route-preview-dialog order-product-dialog" id="orderProductMaintenance" aria-labelledby="orderProductMaintenanceTitle">
+    <header class="order-route-preview-head">
+      <h2 class="order-route-preview-title" id="orderProductMaintenanceTitle" data-product-dialog-title>维护商品</h2>
+      <button class="feedback-preview-close" type="button" data-maintenance-action="close" aria-label="关闭商品弹窗"><svg aria-hidden="true"><use href="#p-close"/></svg></button>
+    </header>
+    <form data-product-maintenance-overview hidden>
+      <div class="order-route-preview-body order-product-maintenance-body">
+        <div class="order-product-maintenance-toolbar"><button class="detail-btn primary" type="button" data-maintenance-action="add" autofocus>新增商品</button></div>
+        <div class="order-route-items-wrap" tabindex="0" aria-label="横向滚动查看商品字段">
+          <table class="order-route-items order-product-table order-product-maintenance-table" aria-label="维护客户订单商品">
+            <thead><tr data-product-maintenance-head></tr></thead>
+            <tbody data-product-maintenance-list></tbody>
+          </table>
+        </div>
+      </div>
+      <footer class="order-route-preview-foot">
+        <button class="detail-btn" type="button" data-maintenance-action="close">取消</button>
+        <button class="detail-btn primary" type="submit" data-maintenance-confirm>确认</button>
+      </footer>
+    </form>
+    <form data-product-row-editor hidden>
+      <div class="order-route-preview-body">
+        <p class="order-product-editor-hint" data-product-editor-hint></p>
+        <div class="order-product-editor-fields" data-product-editor-fields></div>
+      </div>
+      <footer class="order-route-preview-foot">
+        <button class="detail-btn" type="button" data-maintenance-action="back">取消</button>
+        <button class="detail-btn primary" type="submit">确定</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog class="order-route-preview-dialog order-product-dialog order-product-confirmation" id="orderProductDeleteConfirmation" aria-labelledby="orderProductDeleteTitle" aria-describedby="orderProductDeleteMessage">
+    <header class="order-route-preview-head"><h2 class="order-route-preview-title" id="orderProductDeleteTitle">删除商品及引用</h2></header>
+    <div class="order-route-preview-body" id="orderProductDeleteMessage" data-product-delete-message></div>
+    <footer class="order-route-preview-foot">
+      <button class="detail-btn" type="button" data-product-delete-cancel autofocus>取消</button>
+      <button class="detail-btn danger" type="button" data-product-delete-confirm>确定删除</button>
+    </footer>
+  </dialog>
+
   <div class="order-service-product-editor" id="serviceProductEditor" role="dialog" aria-labelledby="serviceProductEditorName" hidden>
     <div class="order-service-product-editor-head">
       <div><strong id="serviceProductEditorName">商品</strong><small id="serviceProductEditorLimit">订单数量：—</small></div>
@@ -1636,7 +1679,7 @@
   <script src="../assets/external-actions.js"></script>
   <script src="../assets/customer-order-detail.js?v=20261202a"></script>
   <script src="../assets/customer-order-contract-link.js?v=20261201d"></script>
-  <script src="../assets/customer-order-feedback.js?v=20261202b"></script>
+  <script src="../assets/customer-order-feedback.js?v=20261202d"></script>
   <script>
     (() => {
       const scope = document.getElementById('orderDetailForm');
@@ -2042,7 +2085,7 @@
       const orderStatusField = document.getElementById('orderStatusField');
       const currentOrderStatus = () => orderStatusField.textContent.trim();
       const canRunOrderActions = () => Boolean(order && isInFulfillment(currentOrderStatus()));
-      const showOrderInfo = () => document.getElementById('orderInfoTab')?.click();
+      const showOrderInfo = () => order?.showOrderInfo?.();
       window.ExternalActions.register({
         group: 'order',
         toolbar: document.getElementById('orderHeadActions'),
@@ -2400,7 +2443,7 @@
       if (hiddenRoutes && snapshot.routeState) hiddenRoutes.value = JSON.stringify(snapshot.routeState);
     })();
   </script>
-  <script src="../assets/customer-order-routes.js?v=20261201e"></script>
+  <script src="../assets/customer-order-routes.js?v=20261202g"></script>
   <script>
     (() => {
       const form = document.getElementById('orderDetailForm');
@@ -2465,10 +2508,12 @@
           '件数：' + qty(selection.pieceCount, selection.pieceCountUnit),
           '毛重：' + qty(selection.grossWeight, selection.grossWeightUnit),
           '体积：' + qty(selection.volume ?? product.volume, selection.volumeUnit || product.volumeUnit),
+          '贸易合同号：' + (product.tradeContractNo || '—'),
+          '贸易合同类型：' + (product.tradeContractType || '—'),
           '单件重量描述：' + (product.pieceWeight || '—'),
           '规格尺寸：' + (product.specDimensions || '—'),
-          '贸易合同号：' + (product.tradeContractNo || '—'),
-          '贸易合同类型：' + (product.tradeContractType || '—')
+          '层高描述：' + (product.heightDescription || '—'),
+          '货物描述：' + (product.cargoDescription || '—')
         ].join('\n');
       };
       const renderServiceProducts = (card) => {
@@ -2501,9 +2546,6 @@
             '<td>' + roSelect(['m³', 'CBM'], selection.volumeUnit, '体积单位') + '</td>' +
             '<td>' + editInput(product, selection, 'standardQty', product.standardQty ?? product.count) + '</td>' +
             '<td>' + roSelect(['吨', '千克', '立方米', '件', '箱', '托', '桶', '台'], selection.standardUnit, '标准单位') + '</td>' +
-            '<td>' + roInput(product.pieceWeight || '', '单件重量描述') + '</td>' +
-            '<td>' + roInput(product.specDimensions || '', '规格尺寸') + '</td>' +
-            '<td>' + roInput(product.heightDescription || '', '层高描述') + '</td>' +
             '<td>' + roInput(product.overRate ?? 0, '溢装率', 'number') + '</td>' +
             '<td>' + roInput(product.underRate ?? 0, '短装率', 'number') + '</td>' +
             '<td>' + roInput(product.goodsValueUnitPrice ?? 0, '货值单价', 'number') + '</td>' +
@@ -2512,10 +2554,14 @@
             '<td>' + roInput(product.englishName || '', '商品英文名') + '</td>' +
             '<td>' + roInput(product.tradeContractNo || '', '贸易合同号') + '</td>' +
             '<td>' + roSelect(['销售合同', '采购合同', '框架合同'], product.tradeContractType, '贸易合同类型') + '</td>' +
+            '<td>' + roInput(product.pieceWeight || '', '单件重量描述') + '</td>' +
+            '<td>' + roInput(product.specDimensions || '', '规格尺寸') + '</td>' +
+            '<td>' + roInput(product.heightDescription || '', '层高描述') + '</td>' +
+            '<td>' + roInput(product.cargoDescription, '货物描述') + '</td>' +
             '<td>' + (canEdit ? '<button class="service-product-chip-remove" type="button" data-service-product-remove="' + escapeServiceHtml(productId) + '" aria-label="移除商品">×</button>' : '') + '</td>' +
           '</tr>';
         }).join('');
-        host.innerHTML = '<div class="order-route-items-wrap service-product-list-wrap"><table class="order-route-items order-product-table service-product-table-inline"><thead><tr><th>商品分类 *</th><th>商品描述</th><th>件数</th><th>件数单位</th><th>毛重</th><th>毛重单位</th><th>体积</th><th>体积单位</th><th>标准数量 *</th><th>标准单位 *</th><th>单件重量描述</th><th>规格尺寸</th><th>层高描述</th><th>溢装率（%）</th><th>短装率（%）</th><th>货值单价</th><th>货值金额</th><th>货值币种</th><th>商品英文名</th><th>贸易合同号</th><th>贸易合同类型</th><th>操作</th></tr></thead><tbody>' + (rows || '<tr><td colspan="22" class="service-product-empty">未选择商品</td></tr>') + '</tbody></table></div>';
+        host.innerHTML = '<div class="order-route-items-wrap service-product-list-wrap"><table class="order-route-items order-product-table service-product-table-inline"><thead><tr>' + window.OrderRoutes.orderProductColumnHeadings() + '<th scope="col">操作</th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (window.OrderRoutes.orderProductColumnCount + 1) + '" class="service-product-empty">未选择商品</td></tr>') + '</tbody></table></div>';
       };
       window.refreshServiceRequirementProducts = renderServiceProducts;
       const initServiceProductSelection = (card) => {
@@ -2569,6 +2615,13 @@
         card.dataset.serviceProductQuantities = JSON.stringify(quantities);
         card.dataset.serviceProductSelections = JSON.stringify(selections);
         renderServiceProducts(card);
+      };
+      window.findAdditionalProductReferences = (productId) => configs.flatMap((config) =>
+        Array.from(config.host.querySelectorAll('[data-service-requirement-card]'))
+          .filter((card) => parseServiceProductIds(card).includes(productId))
+      );
+      window.removeAdditionalProductReferences = (cards, productId) => {
+        cards.forEach((card) => removeServiceProduct(card, productId));
       };
       const savedRequirements = window.OrderRoutes?.getServiceRequirements?.();
 

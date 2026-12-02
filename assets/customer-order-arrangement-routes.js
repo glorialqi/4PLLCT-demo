@@ -2043,7 +2043,7 @@
     }
     if (action === 'preview') { openPreview(); return; }
     if (action === 'view-flow') { openFlowDrawer(); return; }
-    if (action === 'feedback') { document.getElementById('feedbackTab')?.click(); return; }
+    if (action === 'feedback') { document.getElementById('openOrderFeedbackBtn')?.click(); return; }
     if (action === 'duplicate-item') {
       const source = route.items.find((item) => item.id === button.dataset.itemId);
       if (!source) return;
