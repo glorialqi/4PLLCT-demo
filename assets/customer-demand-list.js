@@ -227,29 +227,28 @@
         '<div class="demand-dialog-field field"><label for="listReceiveBusinessUnit">业务员经营单位</label><input id="listReceiveBusinessUnit" name="businessUnit" value="供应链物流科技" readonly></div>' +
         '<div class="demand-dialog-field field"><label for="listReceiveAccountingGroup">业务员核算组<span class="required">*</span></label><select id="listReceiveAccountingGroup" name="accountingGroup" required>' + option('业务一部') + '</select><div class="ui-field-message"></div></div>' +
         '<div class="demand-dialog-field field"><label for="listReceiveSalesmanCompany">业务员公司<span class="required">*</span></label><select id="listReceiveSalesmanCompany" name="salesmanCompany" required>' + option('厦门建发生生物流有限公司') + '</select><div class="ui-field-message"></div></div>' +
+        ui.receiveCompanyField(row.ourCompany) +
         '</div>',
       confirmText: '确认接收',
+      onMount: ({ form }) => ui.bindReceiveCompany(form),
       onSubmit: async ({ form, submitBtn }) => {
+        if (submitBtn.disabled) return false;
         const requiredNames = ['salesperson', 'department', 'accountingGroup', 'salesmanCompany'];
         const valid = requiredNames.every((name) => Boolean(form.elements[name].value.trim()));
         if (!valid) return false;
+        const receipt = ui.receiveOrganization(form, nowStamp());
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(320);
+        UIState.setButtonLoading(submitBtn, false);
+        if (!window.DemandData.saveReceipt(row.demandNo, receipt)) {
+          ui.showToast('接收结果保存失败，请重试', 'error');
+          return false;
+        }
         row.status = 'received';
         row.progress = 'none';
         row.orderCount = 0;
         row.orders = [];
-        row.receiveOrg = {
-          salesperson: form.elements.salesperson.value,
-          department: form.elements.department.value,
-          businessUnit: form.elements.businessUnit.value,
-          accountingGroup: form.elements.accountingGroup.value,
-          salesmanCompany: form.elements.salesmanCompany.value
-        };
-        row.receiver = form.elements.salesperson.value;
-        row.receivedAt = nowStamp();
-        row.updatedAt = nowStamp();
-        UIState.setButtonLoading(submitBtn, false);
+        Object.assign(row, receipt, { updatedAt: receipt.receivedAt });
         renderRows();
         ui.showToast('租船订舱单 ' + row.demandNo + ' 已接收', 'success');
       }
@@ -472,6 +471,7 @@
       ui.closeDialog(relationDialog);
     });
     ui.openDialog(relationDialog);
+    options.onMount?.({ form, submitBtn });
   }
 
   function openMergeDialog(rows) {

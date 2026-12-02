@@ -1330,6 +1330,65 @@ body.demand-prototype {
   box-shadow: 0 0 0 2px rgba(37, 99, 235, .1);
 }
 
+.demand-company-control {
+  position: relative;
+}
+
+.demand-dialog-field .demand-company-control input {
+  padding-right: 30px;
+}
+
+.demand-company-toggle {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  display: grid;
+  width: 28px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.demand-company-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.demand-company-dropdown {
+  max-height: 132px;
+  margin-top: 4px;
+  overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+}
+
+.demand-company-dropdown [role="option"],
+.demand-company-empty {
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+}
+
+.demand-company-dropdown [role="option"] {
+  cursor: pointer;
+}
+
+.demand-company-dropdown [aria-selected="true"] {
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+
+.demand-company-dropdown [role="option"]:hover,
+.demand-company-dropdown .is-active {
+  background: var(--ui-primary-soft);
+}
+
 .demand-dialog-note {
   margin-top: 12px;
   padding: 9px 11px;

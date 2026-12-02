@@ -758,9 +758,6 @@
     if (event.key === 'Escape') { closeContractDialog(); closeGenerateContractDialog(); }
   });
 
-  document.getElementById('customerConfirmBtn')?.addEventListener('click', () => {
-    confirmCustomerOrder();
-  });
   document.getElementById('viewNewVersionBtn')?.addEventListener('click', (event) => {
     window.CustomerOrderNewVersion.open(record, event.currentTarget);
   });

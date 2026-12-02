@@ -50,15 +50,17 @@
   const openStandalone = document.getElementById("openStandalone");
   const refreshPage = document.getElementById("refreshPage");
   const loadingLayer = document.getElementById("loadingLayer");
-  const prototypeInfo = document.getElementById("prototypeInfo");
-  const appToast = document.getElementById("appToast");
+  const externalActionsToggle = document.getElementById("externalActionsToggle");
+  const externalActionsPanel = document.getElementById("externalActionsPanel");
+  const externalActions = window.ExternalActions;
   const appShell = document.querySelector(".app-shell");
   const sidebarToggle = document.getElementById("sidebarToggle");
   const sidebarStorageKey = "ct-sidebar-collapsed";
   const loadedPages = new Set();
   let activePage = null;
   let loadingTimer = null;
-  let toastTimer = null;
+  let externalActionsRequestId = 0;
+  let externalActionsDocumentId;
 
   function pageFromHash() {
     const key = decodeURIComponent(window.location.hash.replace(/^#/, ""));
@@ -77,11 +79,25 @@
   }
 
 
-  function showToast(message) {
-    clearTimeout(toastTimer);
-    appToast.textContent = message;
-    appToast.classList.add("show");
-    toastTimer = window.setTimeout(() => appToast.classList.remove("show"), 2200);
+  function activeFrame() {
+    return frames.find((frame) => frame.dataset.page === activePage);
+  }
+
+  function setExternalActionsOpen(open) {
+    if (!externalActionsPanel) return;
+    externalActionsPanel.hidden = !open;
+    externalActionsToggle.setAttribute("aria-expanded", String(open));
+    if (open) requestExternalActions();
+  }
+
+  function requestExternalActions() {
+    if (!externalActionsPanel || externalActionsPanel.hidden) return;
+    externalActionsDocumentId = undefined;
+    renderExternalActions(null);
+    activeFrame()?.contentWindow.postMessage({
+      type: "ct-external-actions-request",
+      requestId: ++externalActionsRequestId
+    }, externalActions.targetOrigin);
   }
 
   function setSidebarCollapsed(collapsed, persist) {
@@ -166,6 +182,7 @@
 
     if (!loadedPages.has(key)) showLoading();
     else hideLoading();
+    requestExternalActions();
 
     if (updateHash && window.location.hash !== "#" + key) {
       window.history.pushState(null, "", "#" + key);
@@ -190,6 +207,7 @@
       loadedPages.add(frame.dataset.page);
       if (frame.dataset.page === activePage) {
         hideLoading();
+        requestExternalActions();
       }
     });
     frame.addEventListener("error", () => {
@@ -210,9 +228,27 @@
     }
   });
 
-  if (prototypeInfo) {
-    prototypeInfo.addEventListener("click", () => {
-      showToast("当前为物流控制塔交互原型，左侧菜单可切换已接入页面。");
+  let renderExternalActions;
+  if (externalActions && externalActionsPanel) {
+    renderExternalActions = externalActions.createMenu(externalActionsPanel, Object.keys(externalActions.groups), (key) => {
+      const frame = activeFrame();
+      if (!frame || !externalActionsDocumentId) return;
+      setExternalActionsOpen(false);
+      frame.contentWindow.focus();
+      frame.contentWindow.postMessage({
+        type: "ct-external-action-run",
+        documentId: externalActionsDocumentId,
+        key
+      }, externalActions.targetOrigin);
+    });
+    externalActionsToggle.addEventListener("click", () => setExternalActionsOpen(externalActionsPanel.hidden));
+    document.addEventListener("click", (event) => {
+      if (!externalActionsToggle.contains(event.target) && !externalActionsPanel.contains(event.target)) setExternalActionsOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || externalActionsPanel.hidden) return;
+      setExternalActionsOpen(false);
+      externalActionsToggle.focus();
     });
   }
 
@@ -220,6 +256,14 @@
   window.addEventListener("popstate", () => activatePage(pageFromHash(), false));
   window.addEventListener("message", (event) => {
     if (!event.data) return;
+    if (event.data.type === "ct-external-actions-state") {
+      if (!renderExternalActions || externalActionsPanel.hidden || event.data.requestId !== externalActionsRequestId
+        || event.source !== activeFrame()?.contentWindow || !externalActions.sameOrigin(event)
+        || !Array.isArray(event.data.context?.available)) return;
+      externalActionsDocumentId = event.data.documentId;
+      renderExternalActions(event.data.context);
+      return;
+    }
     if (event.data.type === "ct-page-ready") {
       loadedPages.add(event.data.page);
       if (event.data.page === activePage) hideLoading();
@@ -249,6 +293,7 @@
           frame.setAttribute("aria-hidden", active ? "false" : "true");
         });
         activePage = event.data.page;
+        requestExternalActions();
       }
       navItems.forEach((item) => {
         const active = item.dataset.page === event.data.page;

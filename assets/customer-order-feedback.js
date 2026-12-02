@@ -47,14 +47,6 @@
       fields: { '船名': 'XIN MING ZHOU 88', '航次': 'V.1203S', IMO: '9876543', MMSI: '413000000', '建造日期': '2018-06-15' }
     }
   ];
-  const stateTone = {
-    complete: { label: '已完成', className: 'is-complete' },
-    active: { label: '进行中', className: 'is-active' },
-    pending: { label: '未开始', className: '' },
-    warning: { label: '待确认', className: 'is-warning' },
-    error: { label: '异常', className: 'is-error' }
-  };
-
   const demoFeedback = {
     version: 'V1.2',
     releaseState: '待反馈',
@@ -387,6 +379,20 @@
   }
 
   const feedback = orderNo === 'CO-20260904-BREAKBULK' ? clone(demoFeedback) : fallbackFeedback();
+  const dateLabels = {
+    ETA: '预计到港时间 ETA', ATA: '实际到港时间 ATA', ETB: '预计靠泊时间 ETB', ATB: '实际靠泊时间 ATB',
+    ETD: '预计离港时间 ETD', ATD: '实际离港时间 ATD'
+  };
+  feedback.routes.forEach((route) => {
+    const vessel = route.steps.find((step) => step.key === 'vessel');
+    const loading = route.steps.find((step) => step.key === 'loading');
+    if (orderNo === 'CO-20260904-BREAKBULK') loading.sections.forEach((section, index) => {
+      section.reported = index === 0 || loading.status === 'complete';
+    });
+    route.vessels = [{ vessel, loading }];
+    route.vesselIndex = 0;
+    route.cargoPort = 0;
+  });
   let stepMap = {};
   let activeKey = '';
 
@@ -403,7 +409,7 @@
     const visibleSteps = route.steps.filter((step) => nodeOrder.includes(step.key));
     const desired = nodeKey && visibleSteps.some((step) => step.key === nodeKey)
       ? nodeKey
-      : (visibleSteps.some((step) => step.key === route.activeNode) ? route.activeNode : '');
+      : 'loading';
     activeKey = desired || (visibleSteps.find((step) => step.status === 'active') || visibleSteps[visibleSteps.length - 1] || visibleSteps[0]).key;
     route.activeNode = activeKey;
     return route;
@@ -414,6 +420,21 @@
   const feedbackView = document.getElementById('feedbackView');
   const orderActions = document.getElementById('editActions');
   const routeTabs = document.getElementById('feedbackRouteTabs');
+  const entrustReference = document.getElementById('feedbackEntrustReference');
+  const entrustFields = document.getElementById('feedbackEntrustFields');
+  const cargoTabs = document.getElementById('feedbackCargoPorts');
+  const cargoBody = document.getElementById('feedbackCargoBody');
+  const cargoState = document.getElementById('feedbackCargoState');
+  const confirmCargoBtn = document.getElementById('feedbackConfirmCargoBtn');
+  const rejectCargoBtn = document.getElementById('feedbackRejectCargoBtn');
+  const vesselSummary = document.getElementById('feedbackVesselSummary');
+  const vesselIdentity = document.getElementById('feedbackVesselIdentity');
+  const vesselSelector = document.getElementById('feedbackVesselSelector');
+  const addVesselBtn = document.getElementById('feedbackAddVesselBtn');
+  const vesselConfirmBtn = document.getElementById('feedbackVesselConfirmBtn');
+  const taskDialog = document.getElementById('feedbackTaskDialog');
+  const taskDialogBody = document.getElementById('feedbackTaskDialogBody');
+  const taskDialogConfirmBtn = document.getElementById('feedbackTaskDialogConfirm');
   const selectSupplierFeedbackBtn = document.getElementById('selectSupplierFeedbackBtn');
   const supplierFeedbackBackdrop = document.getElementById('supplierFeedbackBackdrop');
   const supplierFeedbackTableWrap = document.getElementById('supplierFeedbackTableWrap');
@@ -423,12 +444,7 @@
   const attachmentFile = document.getElementById('feedbackAttachmentFile');
   const attachmentFileList = document.getElementById('feedbackAttachmentFileList');
   const attachmentConfirm = document.getElementById('feedbackAttachmentConfirm');
-  const rail = document.getElementById('feedbackRail');
-  const nodeTooltip = document.getElementById('feedbackNodeTooltip');
   const detailBody = document.getElementById('feedbackDetailBody');
-  const detailTitle = document.getElementById('feedbackDetailTitle');
-  const detailState = document.getElementById('feedbackDetailState');
-  const detailTime = document.getElementById('feedbackDetailTime');
   const recordsList = document.getElementById('feedbackRecordsList');
   const releaseState = document.getElementById('feedbackReleaseState');
   const versionLabel = document.getElementById('feedbackVersion');
@@ -454,6 +470,10 @@
   let previewReturnFocus = null;
   let editReturnFocus = null;
   let activeEditSection = null;
+  let pendingVessel = null;
+  let taskDialogConfirm = null;
+  let attachmentPort = null;
+  let returnToPortAttachments = false;
   let recordsReturnFocus = null;
   let acceptanceReturnFocus = null;
   let acceptanceViewOnly = false;
@@ -467,10 +487,6 @@
     toast.textContent = message;
     toast.classList.add('show');
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200);
-  }
-
-  function tone(status) {
-    return stateTone[status] || stateTone.pending;
   }
 
   function fieldHtml(field) {
@@ -504,8 +520,9 @@
       const bookingState = bookingField?.[1] || '待确认';
       const vesselStep = steps.find((step) => step.key === 'vessel');
       const declarationState = vesselStep?.declared ? '已宣船' : '未宣船';
-      return `<button type="button" class="feedback-route-tab ${route.id === feedback.currentRouteId ? 'active' : ''}" data-feedback-route="${escapeHtml(route.id)}" role="tab" aria-selected="${route.id === feedback.currentRouteId}">
-        <span class="feedback-route-tab-icon"><svg aria-hidden="true"><use href="#p-ship"/></svg></span>
+      const selected = route.id === feedback.currentRouteId;
+      return `<button type="button" class="feedback-route-tab ${selected ? 'active' : ''}" data-feedback-route="${escapeHtml(route.id)}" role="tab" aria-selected="${selected}" tabindex="${selected ? 0 : -1}">
+        <span class="feedback-route-tab-icon"><svg aria-hidden="true"><use href="#${transportType === '水运' ? 'p-ship' : 'p-truck'}"/></svg></span>
         <span class="feedback-route-tab-mode">${escapeHtml(transportType)} · ${escapeHtml(shipmentCategory)}</span>
         <strong class="feedback-route-tab-route"><span>${escapeHtml(origin)}</span><span class="feedback-route-tab-arrow">→</span><span>${escapeHtml(destination)}</span></strong>
         <span class="task-acceptance-state ${acceptance.tone}">${escapeHtml(acceptance.state)}</span>
@@ -513,24 +530,6 @@
         <span class="task-declaration-state ${declarationState === '已宣船' ? 'is-declared' : 'is-undeclared'}">${escapeHtml(declarationState)}</span>
       </button>`;
     }).join('');
-  }
-  function showNodeTooltip(button) {
-    if (!nodeTooltip || !button) return;
-    nodeTooltip.textContent = button.dataset.feedbackTooltip || '';
-    if (!nodeTooltip.textContent) return;
-    nodeTooltip.hidden = false;
-    const trigger = button.getBoundingClientRect();
-    const tooltip = nodeTooltip.getBoundingClientRect();
-    let left = trigger.left + trigger.width / 2 - tooltip.width / 2;
-    let top = trigger.top - tooltip.height - 8;
-    if (top < 8) top = trigger.bottom + 8;
-    left = Math.max(8, Math.min(left, window.innerWidth - tooltip.width - 8));
-    nodeTooltip.style.left = left + 'px';
-    nodeTooltip.style.top = top + 'px';
-  }
-
-  function hideNodeTooltip() {
-    if (nodeTooltip) nodeTooltip.hidden = true;
   }
   function taskAcceptance(step) {
     const defaultState = (step.key === 'booking' || step.key === 'vessel') ? '验收通过' : '待申请';
@@ -541,67 +540,279 @@
     };
   }
 
-  function renderRail() {
-    const visibleSteps = feedback.steps.filter((step) => nodeOrder.includes(step.key));
-    rail.style.setProperty('--feedback-node-count', visibleSteps.length);
-    rail.innerHTML = visibleSteps.map((step, index) => {
-      const timeLabel = step.status === 'complete' ? '完成时间' : step.status === 'pending' ? '计划完成时间' : '当前更新时间';
-      const tooltip = `${timeLabel}：${step.time}`;
-      return `<button type="button" class="feedback-node ${step.status === 'complete' ? 'is-complete' : ''} ${step.status === 'active' ? 'is-active' : ''} ${step.status === 'warning' ? 'is-warning' : ''} ${step.status === 'error' ? 'is-error' : ''} ${step.key === activeKey ? 'is-selected' : ''}" data-feedback-node="${escapeHtml(step.key)}" data-feedback-tooltip="${escapeHtml(tooltip)}" role="tab" aria-selected="${step.key === activeKey}">
-        <span class="feedback-node-dot">${step.status === 'complete' ? '<svg aria-hidden="true"><use href="#p-check"/></svg>' : index + 1}</span>
-        <span class="feedback-node-label">${escapeHtml(step.title)}</span>
+  function fieldValue(section, label) {
+    const field = section?.fields.find((item) => item[0] === label);
+    return field && !field[2] && !['--', '待回填', '待补充'].includes(field[1]) ? field[1] : '';
+  }
+
+  function portName(route, section, index) {
+    return fieldValue(section, index === 0 ? '港区' : '卸港')
+      || (index === 0 ? route.origin : route.destination) || '待补充';
+  }
+
+  function feedbackTable(columns, rows, label) {
+    return `<table class="feedback-detail-table feedback-work-table" aria-label="${escapeHtml(label)}">
+      <thead><tr>${columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.length ? rows.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value ?? '—')}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${columns.length}" class="feedback-table-empty">暂无商品明细</td></tr>`}</tbody>
+    </table>`;
+  }
+
+  function cargoRows(route, portIndex) {
+    const [total, orderUnit] = splitEditQuantity(record.total);
+    const products = new Map();
+    route.vessels.forEach(({ loading }) => {
+      const section = loading.sections[portIndex];
+      const reported = section.reported || fieldValue(section, portIndex === 0 ? '装船完成时间' : '卸船完成时间');
+      (section.table?.rows || []).forEach(([name, amount, unit]) => {
+        const quantity = Number(splitEditQuantity(amount)[0]) || 0;
+        const product = products.get(name) || { name, planned: 0, reported: 0, unit: unit === '--' ? orderUnit : unit };
+        product.planned += quantity;
+        if (reported) product.reported += quantity;
+        products.set(name, product);
+      });
+    });
+    if (!products.size && record.goods) products.set(record.goods, { name: record.goods, planned: Number(total), reported: 0, unit: orderUnit });
+    return Array.from(products.values(), (product) => ({
+      ...product, planned: products.size === 1 && Number(total) ? Number(total) : product.planned
+    }));
+  }
+
+  function quantityText(value, unit) {
+    return `${value}${unit ? ' ' + unit : ''}`;
+  }
+
+  function renderCargo(route) {
+    const activePort = route.cargoPort;
+    const review = route.cargoReviews?.[activePort];
+    const rows = cargoRows(route, activePort);
+    cargoTabs.innerHTML = stepMap.loading.sections.map((section, index) => {
+      const products = index === activePort ? rows : cargoRows(route, index);
+      const planned = products.reduce((total, product) => total + product.planned, 0);
+      const reported = products.reduce((total, product) => total + product.reported, 0);
+      const percent = planned ? (reported / planned * 100).toFixed(2) : '0.00';
+      return `<button type="button" role="tab" aria-controls="feedbackCargoBody" aria-selected="${index === activePort}" tabindex="${index === activePort ? 0 : -1}" data-cargo-port="${index}">
+        ${index === 0 ? '起运港' : '目的港'}：${escapeHtml(portName(route, section, index))}<span>完成 ${percent}%</span>
       </button>`;
     }).join('');
+    const ready = rows.some((row) => row.reported > 0);
+    cargoState.textContent = review?.state || (ready ? '任务待确认' : '待反馈');
+    cargoState.className = 'feedback-state ' + (review?.state === '已确认' ? 'is-complete' : review ? 'is-error' : ready ? 'is-warning' : '');
+    const disabled = isFeedbackReadOnly() || !ready || Boolean(review);
+    confirmCargoBtn.disabled = disabled;
+    rejectCargoBtn.disabled = disabled;
+    const products = record.routeState?.routes?.flatMap((item) => item.items || []) || [];
+    cargoBody.innerHTML = feedbackTable(
+      ['贸易合同号', '合同类型', '项目号', '商品中文名', '标准数量/单位', '已反馈数量/单位', '待反馈数量/单位', '确认数量', '客户'],
+      rows.map(({ name, planned, reported, unit }) => {
+        const goods = products.find((product) => (product.name || product.productName || product.goodsName) === name)
+          || (products.length === 1 ? products[0] : {});
+        const contract = goods.tradeContractNo || stepMap.acceptance?.sections[0]?.table?.rows.find((row) => row[1] === name)?.[0];
+        const confirmed = review?.quantities?.[name];
+        return [contract || '—', goods.tradeContractType || '—', record.projectNo || '—', name,
+          quantityText(planned, unit), quantityText(reported, unit), quantityText(Math.max(0, planned - reported), unit),
+          confirmed == null ? '—' : quantityText(confirmed, unit), record.customer || '—'];
+      }), '货物反馈信息'
+    );
   }
 
-  function renderLoadingVoyage(sections) {
-    const ports = sections.map((section, index) => {
-      const cargoAction = index === 0 ? '装船' : '卸船';
-      const cargoFields = index === 0 ? ['装船完成时间'] : ['水尺数', '卸船完成时间'];
-      const stages = [
-        ['到港', ['ETA', 'ATA']],
-        ['靠泊', ['ETB', 'ATB']],
-        [cargoAction, cargoFields],
-        ['离港', ['ETD', 'ATD']]
-      ];
-      const fields = new Map(section.fields.map((field) => [field[0], field]));
-      const stageFields = new Set(stages.flatMap(([, labels]) => labels));
-      const metadata = section.fields.filter(([label]) => !stageFields.has(label));
-      const timeline = stages.map(([title, labels]) => {
-        const stage = labels.map((label) => fields.get(label)).filter(Boolean);
-        if (!stage.length) return '';
-        return `<div class="feedback-voyage-stage">
-          <h4>${title}</h4><dl class="feedback-field-grid">${stage.map(fieldHtml).join('')}</dl>
-        </div>`;
-      }).join('');
-      return `<section class="feedback-voyage-port">
-        <h3 class="feedback-field-group-title">${escapeHtml(section.title)}</h3>
-        <dl class="feedback-field-grid feedback-voyage-meta">${metadata.map(fieldHtml).join('')}</dl>
-        <div class="feedback-voyage-stages">${timeline}</div>
-        ${tableHtml(section.table)}
-      </section>`;
+  function renderEntrust(route) {
+    const source = route.source;
+    entrustReference.textContent = source?.entrustNo || orderNo;
+    entrustFields.innerHTML = [
+      ['客户订单号', orderNo], ['物流委托单号', source?.entrustNo], ['任务编号', source?.taskNo],
+      ['运输类型', route.transportType], ['装运类别', route.shipmentCategory], ['线路', route.name],
+      ['供应商', source?.supplier || record.supplier], ['最新反馈时间', source?.feedbackTime || feedback.updatedAt]
+    ].map(fieldHtml).join('');
+  }
+
+  function vesselName(vessel) {
+    return fieldValue(vessel?.sections[0], '船名');
+  }
+
+  function renderVesselSummary(route) {
+    const vessel = stepMap.vessel;
+    const isWater = route.transportType === '水运';
+    addVesselBtn.hidden = !isWater;
+    vesselSummary.hidden = !isWater || !route.vessels.length;
+    if (vesselSummary.hidden) return;
+    const badges = `<span class="feedback-state is-active">${route.vesselIndex === 0 ? '头程船' : '第 ' + (route.vesselIndex + 1) + ' 程船'}</span>
+      <span class="task-declaration-state ${vessel.declared ? 'is-declared' : 'is-undeclared'}">${vessel.declared ? '已宣船' : '未宣船'}</span>
+      ${vessel.confirmed ? '<span class="feedback-state is-complete">已确认船舶</span>' : ''}`;
+    const fields = ['MMSI', '船名', 'IMO', '航次', '建造日期'].map((label) => `<span>
+      <span>${label}</span> <strong>${escapeHtml(fieldValue(vessel.sections[0], label) || '—')}</strong>
+    </span>`).join('');
+    vesselIdentity.innerHTML = badges + fields;
+    vesselSelector.hidden = route.vessels.length < 2;
+    vesselSelector.innerHTML = route.vessels.map(({ vessel: entry }, index) => `<button type="button" class="detail-btn" data-feedback-vessel="${index}" aria-pressed="${index === route.vesselIndex}">
+      ${escapeHtml(vesselName(entry) || '第 ' + (index + 1) + ' 程船')}
+    </button>`).join('');
+    vesselConfirmBtn.disabled = isFeedbackReadOnly() || Boolean(vessel.confirmed) || !vesselName(vessel);
+  }
+
+  function renderLoadingVoyage(route, sections) {
+    const portIndex = route.detailPort || 0;
+    const section = sections[portIndex];
+    const cargoAction = portIndex === 0 ? '装船' : '卸船';
+    const cargoFields = portIndex === 0 ? ['装船完成时间'] : ['卸船完成时间', '水尺数'];
+    const fields = new Map(section.fields.map((field) => [field[0], field]));
+    const renderFields = (labels) => labels.map((label) => {
+      const field = fields.get(label);
+      return field ? fieldHtml([dateLabels[label] || label, ...field.slice(1)]) : '';
     }).join('');
-    return `<div class="feedback-voyage">${ports}</div>`;
+    const portTabs = sections.map((port, index) => `<button type="button" role="tab" aria-selected="${index === portIndex}" aria-controls="feedbackVoyagePort" tabindex="${index === portIndex ? 0 : -1}" data-voyage-port="${index}">
+      <span>${escapeHtml(portName(route, port, index))}</span>
+    </button>`).join('');
+    const cargoTable = section.table;
+    const cargo = cargoTable ? feedbackTable(cargoTable.columns, cargoTable.rows, cargoTable.title) : '';
+    const meta = section.fields.filter(([label]) => !Object.hasOwn(dateLabels, label) && !cargoFields.includes(label));
+    return `<div class="feedback-voyage">
+      <div class="feedback-voyage-ports" role="tablist" aria-label="船舶作业港口" aria-orientation="vertical">${portTabs}</div>
+      <section class="feedback-voyage-port" id="feedbackVoyagePort" role="tabpanel" aria-label="${escapeHtml(section.title)}">
+        <dl class="feedback-field-grid feedback-voyage-meta">${meta.map(fieldHtml).join('')}</dl>
+        <div class="feedback-voyage-stages">
+          <section class="feedback-voyage-stage"><h3>船舶到港</h3><dl>${renderFields(['ETA', 'ATA'])}${fieldHtml(['到港时间 ATA（船讯网）', '暂无数据'])}</dl></section>
+          <section class="feedback-voyage-stage"><h3>船舶靠泊</h3><dl>${renderFields(['ETB', 'ATB'])}</dl></section>
+          <section class="feedback-voyage-stage feedback-voyage-cargo">
+            <div class="feedback-voyage-card-head"><h3>${cargoAction}</h3><button class="detail-btn" type="button" data-port-attachments>附件信息</button></div>
+            <dl>${renderFields(cargoFields)}</dl>
+            <div class="feedback-table-wrap">${cargo}</div>
+          </section>
+          <section class="feedback-voyage-stage feedback-voyage-departure"><h3>船舶离港</h3><dl>${renderFields(['ETD', 'ATD'])}${fieldHtml(['离港时间 ATD（船讯网）', '暂无数据'])}</dl></section>
+        </div>
+      </section>
+    </div>`;
   }
 
-  function renderDetail() {
-    const step = stepMap[activeKey] || feedback.steps[0];
-    const state = tone(step.status);
-    const defaultAcceptance = (step.key === 'booking' || step.key === 'vessel') ? '验收通过' : '待申请';
-    const acceptanceState = step.acceptanceState || defaultAcceptance;
-    const acceptanceTone = { '待申请': 'is-pending', '验收中': 'is-active', '已驳回': 'is-rejected', '验收通过': 'is-complete' }[acceptanceState] || 'is-pending';
-    detailTitle.textContent = step.title;
-    detailState.textContent = state.label;
-    detailState.className = 'feedback-state ' + state.className;
-    detailTime.textContent = (step.status === 'pending' ? '计划 ' : '更新于 ') + step.time;
-    const sections = step.sections || [];
-    let html = step.key === 'loading' ? renderLoadingVoyage(sections)
-      : sections.map((section) => `<section class="feedback-field-group"><h3 class="feedback-field-group-title">${escapeHtml(section.title)}</h3><dl class="feedback-field-grid">${section.fields.map(fieldHtml).join('')}</dl>${tableHtml(section.table)}</section>`).join('');
-    if (step.docs && step.docs.length) {
-      html += `<div class="feedback-subsection"><div class="feedback-subsection-head"><span class="feedback-subsection-title">附件与凭证</span></div><div class="feedback-doc-list">${step.docs.map((doc) => `<button type="button" class="feedback-doc" data-feedback-doc="${escapeHtml(doc[0])}"><svg aria-hidden="true"><use href="#p-doc"/></svg>${escapeHtml(doc[0])}<span class="feedback-node-meta">${escapeHtml(doc[1])}</span></button>`).join('')}</div></div>`;
+  function renderDetail(route) {
+    const loading = stepMap.loading;
+    if (route.transportType !== '水运') {
+      detailBody.innerHTML = loading.sections.map((section) => `<section class="feedback-field-group"><h3 class="feedback-field-group-title">${escapeHtml(section.title)}</h3><dl class="feedback-field-grid">${section.fields.map(fieldHtml).join('')}</dl>${tableHtml(section.table)}</section>`).join('');
+    } else if (route.vessels.length) {
+      detailBody.innerHTML = renderLoadingVoyage(route, loading.sections);
+    } else {
+      detailBody.innerHTML = '<p class="feedback-table-empty">暂无船舶反馈</p>';
     }
-    detailBody.innerHTML = html;
   }
+
+  function showTaskDialog(title, contents, confirmLabel, onConfirm) {
+    if (taskDialog.open) taskDialog.close();
+    document.getElementById('feedbackTaskDialogTitle').textContent = title;
+    taskDialogBody.innerHTML = contents;
+    const close = document.getElementById('feedbackTaskDialogClose');
+    close.textContent = onConfirm ? '取消' : '关闭';
+    taskDialogConfirmBtn.textContent = confirmLabel || '确认';
+    taskDialogConfirmBtn.hidden = !onConfirm;
+    taskDialogConfirm = onConfirm || null;
+    taskDialog.showModal();
+  }
+
+  function showTaskDetails() {
+    const route = routeById(feedback.currentRouteId);
+    const cards = [stepMap.booking, stepMap.vessel].filter(Boolean).map((step) => `<section class="feedback-field-group">
+      <h3 class="feedback-field-group-title">${escapeHtml(step.title)}</h3>
+      ${step.sections.map((section) => `<dl class="feedback-field-grid">${section.fields.map(fieldHtml).join('')}</dl>`).join('')}
+      ${attachmentLinks(step.docs || [])}
+    </section>`).join('');
+    showTaskDialog('任务详情', `<p class="feedback-task-route">${escapeHtml(route.name)}</p>${cards}`);
+  }
+
+  function showTracking() {
+    const route = routeById(feedback.currentRouteId);
+    const ports = stepMap.loading.sections.map((section, index) => `<li>
+      <h3>${escapeHtml(portName(route, section, index))}</h3>
+      <dl class="feedback-field-grid">${['ATA', 'ATB', 'ATD'].map((label) => fieldHtml([dateLabels[label], fieldValue(section, label) || '—'])).join('')}</dl>
+    </li>`).join('');
+    showTaskDialog('实时轨迹跟踪', `<p class="feedback-task-route">${escapeHtml(vesselName(stepMap.vessel) || route.name)}</p>
+      <p class="feedback-track-note">实时船位暂无数据，以下为已登记的港口轨迹。</p><ol class="feedback-track-ports">${ports}</ol>`);
+  }
+
+  function noteFeedback(title, text) {
+    const stamp = currentTimestamp();
+    feedback.updatedAt = stamp;
+    feedback.releaseState = '待反馈';
+    feedback.records.unshift([stamp, title, text, (record.sales || '当前操作员') + ' · ' + feedback.version]);
+  }
+
+  function reviewCargo(reject) {
+    const route = routeById(feedback.currentRouteId);
+    const portIndex = route.cargoPort;
+    const rows = cargoRows(route, portIndex).filter((row) => row.reported > 0);
+    if (isFeedbackReadOnly() || !rows.length || route.cargoReviews?.[portIndex]) return;
+    const port = portName(route, stepMap.loading.sections[portIndex], portIndex);
+    const fields = `<p class="feedback-task-route">${escapeHtml(port)}</p><div class="feedback-review-quantities">${rows.map((row, index) =>
+      `<label class="feedback-edit-field"><span>${escapeHtml(row.name)}（${escapeHtml(row.unit || '—')}）</span>
+        <input type="number" name="quantity-${index}" min="0" max="${row.reported}" step="any" value="${row.reported}" required>
+      </label>`).join('')}</div>`;
+    showTaskDialog(reject ? '全部驳回' : '确认签收数量',
+      reject ? `<p class="feedback-task-route">确认驳回 ${escapeHtml(port)} 的全部货物反馈？</p>` : fields,
+      reject ? '确认驳回' : '确认', (formData) => {
+        route.cargoReviews ||= [];
+        const state = reject ? '已驳回' : '已确认';
+        const quantities = reject ? {} : Object.fromEntries(rows.map((row, index) => [row.name, Number(formData.get('quantity-' + index))]));
+        route.cargoReviews[portIndex] = { state, quantities };
+        noteFeedback(reject ? '货物反馈已驳回' : '货物签收数量已确认', route.name + ' · ' + port);
+        renderAll();
+        showToast(reject ? '当前港口的货物反馈已驳回。' : '已确认当前港口的签收数量。');
+      });
+  }
+
+  function blankVessel() {
+    const route = routeById(feedback.currentRouteId);
+    const template = fallbackFeedback().steps;
+    const vessel = template.find((step) => step.key === 'vessel');
+    const loading = template.find((step) => step.key === 'loading');
+    vessel.status = loading.status = 'pending';
+    loading.sections.forEach((section, index) => {
+      section.fields[0][1] = index === 0 ? route.origin : route.destination;
+      section.table.rows.forEach((row) => { row[1] = '--'; });
+    });
+    return { vessel, loading };
+  }
+
+  function selectRouteVessel(route, index, blank) {
+    const selected = route.vessels[index] || blank;
+    route.vesselIndex = index;
+    route.steps = route.steps.map((step) => selected[step.key] || step);
+    activateRoute(route.id, 'loading');
+  }
+
+  function removeVessel() {
+    const route = routeById(feedback.currentRouteId);
+    if (isFeedbackReadOnly() || !route.vessels.length) return;
+    const name = vesselName(stepMap.vessel) || '当前船舶';
+    showTaskDialog('删除船舶', `<p class="feedback-task-route">确认删除 ${escapeHtml(name)} 的船舶及港口反馈？</p>`, '删除', () => {
+      route.vessels.splice(route.vesselIndex, 1);
+      selectRouteVessel(route, Math.max(0, Math.min(route.vesselIndex, route.vessels.length - 1)), route.vessels.length ? null : blankVessel());
+      route.cargoReviews = [];
+      noteFeedback('船舶已删除', name);
+      renderAll();
+    });
+  }
+
+  function showVesselHistory() {
+    const records = stepMap.vessel?.declarationRecords || [];
+    const rows = records.map(([time, action, vessel]) => [time, action, vessel]);
+    showTaskDialog('邮件历史', rows.length
+      ? `<p class="feedback-track-note">原型宣船操作记录</p><div class="feedback-table-wrap">${feedbackTable(['时间', '动作', '船名'], rows, '宣船记录')}</div>`
+      : '<p class="feedback-table-empty">暂无邮件记录</p>');
+  }
+
+  function showPortAttachments() {
+    const route = routeById(feedback.currentRouteId);
+    const index = route.detailPort || 0;
+    const port = portName(route, stepMap.loading.sections[index], index);
+    const docs = (stepMap.loading.docs || []).filter((doc) => doc[2] == null || doc[2] === index);
+    showTaskDialog('附件信息', `<p class="feedback-task-route">${escapeHtml(port)}</p>${attachmentLinks(docs) || '<span class="feedback-track-note">暂无附件</span>'}
+      ${isFeedbackReadOnly() ? '' : '<button type="button" class="detail-btn outline-primary feedback-port-upload" data-upload-port>上传附件</button>'}`);
+  }
+
+  function attachmentLinks(docs) {
+    if (!docs.length) return '';
+    return `<div class="feedback-doc-list">${docs.map(([name, detail]) => `<button type="button" class="feedback-doc" data-feedback-doc="${escapeHtml(name)}">
+      ${escapeHtml(name)}<span class="feedback-node-meta">${escapeHtml(detail)}</span></button>`).join('')}</div>`;
+  }
+
   function renderMeta() {
     releaseState.textContent = feedback.releaseState;
     releaseState.classList.toggle('is-pending', feedback.releaseState !== '已反馈客户');
@@ -773,7 +984,7 @@
     const allRouteSteps = (feedback.routes || []).flatMap((route) => route.steps || []);
     const allFields = allRouteSteps.flatMap((step) => (step.sections || []).flatMap((section) => section.fields || []));
     const html = keys.map((key, index) => {
-      const step = stepMap[key];
+      const step = pendingVessel?.[key] || stepMap[key];
       if (!step || !Array.isArray(step.sections)) return '';
       const sections = step.sections.map((section, sectionIndex) => {
         const sectionAttributes = `data-node-key="${key}" data-section-index="${sectionIndex}"`;
@@ -802,13 +1013,19 @@
       control.dataset.initialValue = control.value;
     });
   }
-  function openEdit(button) {
-    const section = editSections[button.dataset.feedbackEdit];
-    if (!editBackdrop || !section) return;
+  function openEdit(button, adding = false) {
+    const section = editSections[adding ? 'vessel' : button.dataset.feedbackEdit];
+    if (!editBackdrop || !section || isFeedbackReadOnly()) return;
+    pendingVessel = adding ? blankVessel() : null;
     editReturnFocus = button;
     activeEditSection = section;
-    editTitle.textContent = section.title;
+    editTitle.textContent = adding ? '新增船舶' : section.title;
     renderEditForm(section.keys);
+    if (adding) {
+      const name = editBody.querySelector('[data-node-key="vessel"][aria-label="船名"]');
+      name.value = '';
+      name.required = true;
+    }
     editBackdrop.hidden = false;
     editBody.querySelector('input, select, textarea')?.focus();
   }
@@ -817,6 +1034,7 @@
     if (!editBackdrop || editBackdrop.hidden) return;
     editBackdrop.hidden = true;
     activeEditSection = null;
+    pendingVessel = null;
     if (editReturnFocus && typeof editReturnFocus.focus === 'function') editReturnFocus.focus();
   }
 
@@ -848,8 +1066,10 @@
       invalid.reportValidity();
       return;
     }
+    const route = routeById(feedback.currentRouteId);
+    const changedLoading = new Set();
     editBody.querySelectorAll('[data-edit-kind="field"]').forEach((control) => {
-      const step = stepMap[control.dataset.nodeKey];
+      const step = pendingVessel?.[control.dataset.nodeKey] || stepMap[control.dataset.nodeKey];
       const section = step && step.sections[Number(control.dataset.sectionIndex)];
       const field = section && section.fields[Number(control.dataset.fieldIndex)];
       if (!field) return;
@@ -857,22 +1077,32 @@
       if (value === null) return;
       field[1] = value || (control.type === 'datetime-local' ? '待回填' : '待补充');
       field[2] = !value || value === '待补充' || value === '待回填';
+      if (step.key === 'loading' && /^(装船|卸船)完成时间$/.test(field[0])) changedLoading.add(Number(control.dataset.sectionIndex));
+      if (step.key === 'vessel' && field[0] === '船名') step.confirmed = false;
     });
     editBody.querySelectorAll('[data-edit-kind="table"]').forEach((control) => {
-      const step = stepMap[control.dataset.nodeKey];
+      const step = pendingVessel?.[control.dataset.nodeKey] || stepMap[control.dataset.nodeKey];
       const section = step && step.sections[Number(control.dataset.sectionIndex)];
       const table = section && section.table;
       if (!table || !table.rows[Number(control.dataset.rowIndex)]) return;
       const value = editedControlValue(control);
-      if (value !== null) table.rows[Number(control.dataset.rowIndex)][Number(control.dataset.colIndex)] = value || '--';
+      if (value !== null) {
+        table.rows[Number(control.dataset.rowIndex)][Number(control.dataset.colIndex)] = value || '--';
+        if (step.key === 'loading') changedLoading.add(Number(control.dataset.sectionIndex));
+      }
     });
+    if (pendingVessel) {
+      route.vessels.push(pendingVessel);
+      selectRouteVessel(route, route.vessels.length - 1);
+    }
+    changedLoading.forEach((index) => { if (route.cargoReviews) delete route.cargoReviews[index]; });
     const stamp = currentTimestamp();
     const shortStamp = stamp.slice(5);
     const editedSteps = activeEditSection.keys.map((key) => stepMap[key]).filter(Boolean);
     editedSteps.forEach((step) => { step.time = shortStamp; });
     feedback.updatedAt = stamp;
     feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, activeEditSection.title + '已保存', editedSteps.map((step) => step.title).join('、'), (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    feedback.records.unshift([stamp, pendingVessel ? '船舶已新增' : activeEditSection.title + '已保存', editedSteps.map((step) => step.title).join('、'), (record.sales || '当前操作员') + ' · ' + feedback.version]);
     closeEdit();
     renderAll();
     showToast('履约信息已保存，当前版本标记为待反馈。');
@@ -918,19 +1148,21 @@
     const declared = Boolean(stepMap.vessel?.declared);
     if (declareVesselBtn) {
       declareVesselBtn.hidden = false;
-      declareVesselBtn.disabled = declared || Boolean(feedbackView?.classList.contains('feedback-readonly'));
+      declareVesselBtn.disabled = declared || isFeedbackReadOnly() || !vesselName(stepMap.vessel);
     }
     if (cancelDeclarationBtn) cancelDeclarationBtn.hidden = !declared;
   }
 
   function updateDeclaration(declared) {
     const vessel = stepMap.vessel;
-    if (!vessel) return;
+    if (!vessel || isFeedbackReadOnly() || (!vesselName(vessel) && declared)) return;
     const stamp = currentTimestamp();
     const shortStamp = stamp.slice(5);
     vessel.declared = declared;
     vessel.status = declared ? 'complete' : 'warning';
     vessel.time = shortStamp;
+    vessel.declarationRecords ||= [];
+    vessel.declarationRecords.unshift([stamp, declared ? '宣船' : '取消宣船', vesselName(vessel) || '—']);
     feedback.updatedAt = stamp;
     feedback.releaseState = '待反馈';
     feedback.records.unshift([
@@ -1161,13 +1393,25 @@
         Object.entries(fields).forEach(([label, value]) => setStepFieldValue(key, label, value));
       }
     });
-    if (stepMap.vessel && option.vesselDeclared != null) stepMap.vessel.declared = option.vesselDeclared;
+    const route = targetRoute || routeById(feedback.currentRouteId);
+    if (stepMap.vessel && option.vesselDeclared != null) {
+      stepMap.vessel.declared = option.vesselDeclared;
+      stepMap.vessel.confirmed = false;
+      if (!route.vessels.length) route.vessels.push({ vessel: stepMap.vessel, loading: stepMap.loading });
+    }
     const loadingStep = stepMap.loading;
     if (loadingStep) {
       loadingStep.status = option.statusTone === 'complete' ? 'complete' : option.statusTone === 'warning' ? 'warning' : 'active';
       loadingStep.time = currentTimestamp().slice(5);
-      if (option.originProducts && loadingStep.sections[0] && loadingStep.sections[0].table) loadingStep.sections[0].table.rows = clone(option.originProducts);
-      if (option.destinationProducts && loadingStep.sections[1] && loadingStep.sections[1].table) loadingStep.sections[1].table.rows = clone(option.destinationProducts);
+      if (option.originProducts && loadingStep.sections[0]?.table) {
+        loadingStep.sections[0].table.rows = clone(option.originProducts);
+        loadingStep.sections[0].reported = true;
+      }
+      if (option.destinationProducts && loadingStep.sections[1]?.table) {
+        loadingStep.sections[1].table.rows = clone(option.destinationProducts);
+        loadingStep.sections[1].reported = option.statusTone === 'complete';
+      }
+      route.cargoReviews = [];
     }
     const acceptanceStep = stepMap.acceptance;
     if (option.acceptanceProducts && acceptanceStep && acceptanceStep.sections[0] && acceptanceStep.sections[0].table) {
@@ -1199,8 +1443,9 @@
     if (attachmentConfirm) attachmentConfirm.disabled = !(type && files.length);
   }
 
-  function openAttachment() {
-    if (!attachmentBackdrop) return;
+  function openAttachment(port = null) {
+    if (!attachmentBackdrop || isFeedbackReadOnly()) return;
+    attachmentPort = port;
     attachmentReturnFocus = document.activeElement;
     if (attachmentType) attachmentType.value = '';
     if (attachmentFile) attachmentFile.value = '';
@@ -1212,16 +1457,21 @@
   function closeAttachment() {
     if (!attachmentBackdrop || attachmentBackdrop.hidden) return;
     attachmentBackdrop.hidden = true;
+    attachmentPort = null;
     if (attachmentReturnFocus && typeof attachmentReturnFocus.focus === 'function') attachmentReturnFocus.focus();
+    if (returnToPortAttachments) {
+      returnToPortAttachments = false;
+      showPortAttachments();
+    }
   }
 
   function submitAttachment() {
     const files = selectedAttachmentFiles();
     const type = attachmentType ? attachmentType.value : '';
-    const step = stepMap[activeKey];
+    const step = stepMap[attachmentPort == null ? activeKey : 'loading'];
     if (!step || !type || !files.length) return;
     step.docs = step.docs || [];
-    files.forEach((file) => step.docs.push([file.name, type]));
+    files.forEach((file) => step.docs.push([file.name, type, attachmentPort]));
     const stamp = currentTimestamp();
     feedback.updatedAt = stamp;
     feedback.releaseState = '待反馈';
@@ -1231,12 +1481,20 @@
     showToast(`已上传 ${files.length} 个附件到“${step.title}”。`);
   }
   function renderAll() {
+    const route = routeById(feedback.currentRouteId);
     renderRouteList();
-    renderRail();
-    renderDetail();
+    renderEntrust(route);
+    renderCargo(route);
+    renderVesselSummary(route);
+    renderDetail(route);
     renderMeta();
     renderRecords();
     syncDeclarationActions();
+  }
+
+  function isFeedbackReadOnly() {
+    const status = document.getElementById('orderStatusField')?.textContent.trim();
+    return ['已完结', '已取消'].includes(status);
   }
 
   function setView(view) {
@@ -1338,6 +1596,7 @@
       if (!button) return;
       activateRoute(button.dataset.feedbackRoute);
       renderAll();
+      routeTabs.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
       const nextParams = new URLSearchParams(window.location.search);
       nextParams.set('view', 'feedback');
       nextParams.set('route', feedback.currentRouteId);
@@ -1345,44 +1604,80 @@
       history.replaceState(null, '', window.location.pathname + '?' + nextParams.toString() + window.location.hash);
     });
   }
-  rail.addEventListener('pointerover', (event) => {
-    const button = event.target.closest('[data-feedback-node]');
-    if (!button || (event.relatedTarget && button.contains(event.relatedTarget))) return;
-    showNodeTooltip(button);
+  feedbackView.addEventListener('keydown', (event) => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab) return;
+    const tabList = tab.closest('[role="tablist"]');
+    const vertical = tabList.getAttribute('aria-orientation') === 'vertical';
+    const previous = vertical ? 'ArrowUp' : 'ArrowLeft';
+    const next = vertical ? 'ArrowDown' : 'ArrowRight';
+    if (![previous, next, 'Home', 'End'].includes(event.key)) return;
+    const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+    const index = tabs.indexOf(tab);
+    const position = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : (index + (event.key === next ? 1 : -1) + tabs.length) % tabs.length;
+    event.preventDefault();
+    tabs[position].click();
   });
-  rail.addEventListener('pointerout', (event) => {
-    const button = event.target.closest('[data-feedback-node]');
-    if (!button || (event.relatedTarget && button.contains(event.relatedTarget))) return;
-    hideNodeTooltip();
+  cargoTabs.addEventListener('click', (event) => {
+    const port = event.target.closest('[data-cargo-port]');
+    if (!port) return;
+    const route = routeById(feedback.currentRouteId);
+    route.cargoPort = Number(port.dataset.cargoPort);
+    renderCargo(route);
+    cargoTabs.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
   });
-  rail.addEventListener('focusin', (event) => {
-    const button = event.target.closest('[data-feedback-node]');
-    if (button) showNodeTooltip(button);
-  });
-  rail.addEventListener('focusout', (event) => {
-    const button = event.target.closest('[data-feedback-node]');
-    if (button && !(event.relatedTarget && button.contains(event.relatedTarget))) hideNodeTooltip();
-  });
-  window.addEventListener('scroll', hideNodeTooltip, true);
-  window.addEventListener('resize', hideNodeTooltip);
-  rail.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-feedback-node]');
-    if (!button) return;
-    activateRoute(feedback.currentRouteId, button.dataset.feedbackNode);
-    hideNodeTooltip();
-    renderAll();
-    const nextParams = new URLSearchParams(window.location.search);
-    nextParams.set('view', 'feedback');
-    nextParams.set('route', feedback.currentRouteId);
-    nextParams.set('node', activeKey);
-    history.replaceState(null, '', window.location.pathname + '?' + nextParams.toString() + window.location.hash);
-  });
-
   detailBody.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-feedback-doc]');
-    if (button) showToast('原型模拟打开附件：' + button.dataset.feedbackDoc);
+    const port = event.target.closest('[data-voyage-port]');
+    if (port) {
+      const route = routeById(feedback.currentRouteId);
+      route.detailPort = Number(port.dataset.voyagePort);
+      renderDetail(route);
+      detailBody.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+    }
+    if (event.target.closest('[data-port-attachments]')) showPortAttachments();
   });
-
+  document.getElementById('feedbackTaskDetailsBtn').addEventListener('click', showTaskDetails);
+  document.getElementById('feedbackTrackBtn').addEventListener('click', showTracking);
+  confirmCargoBtn.addEventListener('click', () => reviewCargo(false));
+  rejectCargoBtn.addEventListener('click', () => reviewCargo(true));
+  addVesselBtn.addEventListener('click', () => openEdit(addVesselBtn, true));
+  document.getElementById('feedbackVesselHistoryBtn').addEventListener('click', showVesselHistory);
+  document.getElementById('feedbackRemoveVesselBtn').addEventListener('click', removeVessel);
+  vesselConfirmBtn.addEventListener('click', () => {
+    if (isFeedbackReadOnly() || !vesselName(stepMap.vessel)) return;
+    stepMap.vessel.confirmed = true;
+    noteFeedback('船舶已手动确认', vesselName(stepMap.vessel));
+    renderAll();
+    showToast('船舶信息已确认。');
+  });
+  vesselSelector.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-feedback-vessel]');
+    if (!button) return;
+    selectRouteVessel(routeById(feedback.currentRouteId), Number(button.dataset.feedbackVessel));
+    renderAll();
+    vesselSelector.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  });
+  taskDialog.querySelector('form').addEventListener('submit', (event) => {
+    const onConfirm = taskDialogConfirm;
+    if (event.submitter?.value !== 'confirm' || !onConfirm) return;
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    taskDialog.close();
+    onConfirm(formData);
+  });
+  taskDialogBody.addEventListener('click', (event) => {
+    const file = event.target.closest('[data-feedback-doc]');
+    if (file) {
+      showToast('原型附件：' + file.dataset.feedbackDoc);
+      return;
+    }
+    if (!event.target.closest('[data-upload-port]') || isFeedbackReadOnly()) return;
+    const route = routeById(feedback.currentRouteId);
+    taskDialog.close();
+    returnToPortAttachments = true;
+    openAttachment(route.detailPort || 0);
+  });
   document.getElementById('selectSupplierFeedbackBtn')?.addEventListener('click', openSupplierFeedback);
   document.getElementById('supplierFeedbackClose')?.addEventListener('click', closeSupplierFeedback);
   document.getElementById('supplierFeedbackCancel')?.addEventListener('click', closeSupplierFeedback);
@@ -1428,7 +1723,7 @@
   document.getElementById('feedbackAcceptanceCancel')?.addEventListener('click', closeAcceptance);
   document.getElementById('feedbackAcceptanceSubmit')?.addEventListener('click', submitAcceptance);
   acceptanceBackdrop?.addEventListener('click', (event) => { if (event.target === acceptanceBackdrop) closeAcceptance(); });
-  document.getElementById('uploadAttachmentBtn')?.addEventListener('click', openAttachment);
+  document.getElementById('uploadAttachmentBtn')?.addEventListener('click', () => openAttachment());
   document.getElementById('feedbackAttachmentClose')?.addEventListener('click', closeAttachment);
   document.getElementById('feedbackAttachmentCancel')?.addEventListener('click', closeAttachment);
   attachmentConfirm?.addEventListener('click', submitAttachment);
@@ -1450,23 +1745,26 @@
     trapDialogFocus(event, previewBackdrop, closePreview);
   });
 
-  activateRoute(params.get('route') || feedback.currentRouteId, params.get('node') || nodeOrder[0]);
+  activateRoute(params.get('route') || feedback.currentRouteId, params.get('node'));
   renderAll();
   const initialView = ['order', 'cost', 'feedback'].includes(params.get('view')) ? params.get('view') : 'order';
   setView(initialView);
 
   /* 订单已完结 / 已取消时，履约反馈整体只读 */
   const applyFeedbackReadOnly = () => {
-    const status = document.getElementById('orderStatusField')?.textContent.trim() || '';
-    const readOnly = ['已完结', '已取消'].includes(status);
+    const readOnly = isFeedbackReadOnly();
     const view = document.getElementById('feedbackView');
     if (!view) return;
     view.classList.toggle('feedback-readonly', readOnly);
-    [...editButtons, declareVesselBtn, cancelDeclarationBtn, startAcceptanceBtn, selectSupplierFeedbackBtn, document.getElementById('uploadAttachmentBtn')]
+    [...editButtons, cancelDeclarationBtn, startAcceptanceBtn, selectSupplierFeedbackBtn, addVesselBtn,
+      document.getElementById('feedbackRemoveVesselBtn'), document.getElementById('uploadAttachmentBtn')]
       .filter(Boolean).forEach((button) => {
-        button.disabled = readOnly || (button === declareVesselBtn && Boolean(stepMap.vessel?.declared));
+        button.disabled = readOnly;
         button.title = readOnly ? '订单已完结或已取消，履约反馈只读' : '';
       });
+    renderCargo(routeById(feedback.currentRouteId));
+    renderVesselSummary(routeById(feedback.currentRouteId));
+    syncDeclarationActions();
   };
   applyFeedbackReadOnly();
   const feedbackStatusField = document.getElementById('orderStatusField');

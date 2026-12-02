@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
   <title>物流控制塔</title>
-  <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/app.css?v=20261202a">
   <link rel="stylesheet" href="assets/design-system.css">
   <link rel="stylesheet" href="assets/accessibility.css">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -150,10 +150,11 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <button class="sidebar-action" id="prototypeInfo" type="button" title="原型说明">
-          <svg class="sidebar-action-icon"><use href="#icon-help"/></svg>
-          <span>原型说明</span>
+        <button class="sidebar-action" id="externalActionsToggle" type="button" title="外部动作" aria-label="外部动作" aria-controls="externalActionsPanel" aria-expanded="false">
+          <svg class="sidebar-action-icon" aria-hidden="true"><use href="#icon-external"/></svg>
+          <span>外部动作</span>
         </button>
+        <div class="external-actions-panel" id="externalActionsPanel" role="region" aria-label="外部动作清单" hidden></div>
         <div class="sidebar-version">Prototype v1.1</div>
       </div>
     </aside>
@@ -182,9 +183,9 @@
 
       <div class="page-stage">
         <iframe class="page-frame" data-page="customer-demand-list" src="pages/customer-demand-list-prototype.html?embed=1&v=20261201i" title="租船订舱单列表"></iframe>
-        <iframe class="page-frame" data-page="customer-demand-detail" src="pages/customer-demand-detail-v3-prototype.html?embed=1&no=XQ202610280031&v=20261201g" title="租船订舱单详情"></iframe>
+        <iframe class="page-frame" data-page="customer-demand-detail" src="pages/customer-demand-detail-v3-prototype.html?embed=1&no=XQ202610280031&v=20261202a" title="租船订舱单详情"></iframe>
         <iframe class="page-frame" data-page="customer-order-list" src="pages/customer-order-list-prototype.html?embed=1&v=20261130a" title="客户订单列表"></iframe>
-        <iframe class="page-frame" data-page="customer-order-detail" src="pages/customer-order-detail-prototype.html?embed=1&no=CO-20260904-BREAKBULK&from=customer-order-list&v=20261130a" title="客户订单详情"></iframe>
+        <iframe class="page-frame" data-page="customer-order-detail" src="pages/customer-order-detail-prototype.html?embed=1&no=CO-20260904-BREAKBULK&from=customer-order-list&v=20261202b" title="客户订单详情"></iframe>
         <iframe class="page-frame" data-page="logistics-demand-list" src="pages/logistics-demand-list-prototype.html?embed=1&v=20261130a" title="物流需求单列表"></iframe>
         <iframe class="page-frame" data-page="logistics-demand-detail" src="pages/logistics-demand-detail-prototype.html?embed=1&no=FLR202610200038&v=20261130a" title="物流需求单详情"></iframe>
         <div class="loading-layer" id="loadingLayer" role="status" aria-live="polite">
@@ -196,8 +197,8 @@
     </section>
   </div>
 
-  <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=20261201a"></script>
+  <script src="assets/external-actions.js"></script>
+  <script src="assets/app.js?v=20261202a"></script>
 </body>
 </html>
 

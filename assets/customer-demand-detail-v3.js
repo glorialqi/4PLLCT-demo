@@ -18,7 +18,8 @@
     : allowedStatuses.includes(document.body.dataset.demandStatus)
       ? document.body.dataset.demandStatus
       : 'received';
-  const listedDemand = window.DemandData.makeRows().find((row) => row.demandNo === demandNo && row.status === requestedStatus);
+  const savedReceipt = ['pending', 'received'].includes(requestedStatus) ? window.DemandData.readReceipt(demandNo) : null;
+  const listedDemand = window.DemandData.makeRows().find((row) => row.demandNo === demandNo && row.status === (savedReceipt ? 'received' : requestedStatus));
   const $ = (id) => document.getElementById(id);
 
   const statusLabels = {
@@ -615,7 +616,7 @@
         snapshot: firstSnapshot
       }];
       demand.timeline = [{ time: '2026-10-27 14:52', title: '需求已创建', text: '手工创建客户需求，尚未提交。' }];
-    } else if (requestedStatus === 'pending') {
+    } else if (requestedStatus === 'pending' || savedReceipt) {
       demand.status = 'pending';
       demand.currentVersion = 'V1';
       demand.orders = [];
@@ -718,6 +719,7 @@
   }
 
   applyStatusVariant();
+  if (savedReceipt) applyReceipt(savedReceipt);
 
   const listedSourceNo = params.get('sourceNo');
   if (listedSourceNo && demand.status !== 'created') demand.source.no = listedSourceNo;
@@ -947,11 +949,9 @@
     $('headerStatusBadge').className = 'status ' + statusTones[demand.status];
     document.title = '租船订舱单详情 · ' + statusLabels[demand.status];
 
-    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn', 'startCustomerOrderBtn', 'modifyBtn', 'moreActionWrap', 'moreBtn'].forEach((id) => {
+    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn', 'startCustomerOrderBtn'].forEach((id) => {
       if ($(id)) $(id).hidden = true;
     });
-    if ($('moreMenu')) $('moreMenu').hidden = true;
-    if ($('moreBtn')) $('moreBtn').setAttribute('aria-expanded', 'false');
 
     if (state === 'created') {
       if ($('saveCreatedBtn')) $('saveCreatedBtn').hidden = false;
@@ -962,13 +962,9 @@
       if ($('receivePendingBtn')) $('receivePendingBtn').hidden = false;
     } else if (state === 'received') {
       if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').hidden = false;
-      if ($('modifyBtn')) $('modifyBtn').hidden = false;
-      if ($('moreActionWrap')) $('moreActionWrap').hidden = false;
-      if ($('moreBtn')) $('moreBtn').hidden = false;
     }
 
     $('viewCustomerOrdersBtn').hidden = state !== 'received' && state !== 'completed';
-    $('cancelCompleteBtn').hidden = state !== 'completed';
 
     const canViewHistory = state === 'received' || (state !== 'created' && demand.versions.length > 1);
     $('historyBtn').hidden = !canViewHistory;
@@ -1816,12 +1812,27 @@
     if (options.onMount) options.onMount({ form, submitBtn });
   }
 
+  function applyReceipt(receipt) {
+    demand.receiveOrg = receipt.receiveOrg;
+    demand.ourCompany = receipt.ourCompany;
+    demand.status = 'received';
+    demand.source.receiver = receipt.receiver;
+    demand.source.receivedAt = receipt.receivedAt;
+    const version = currentVersion();
+    if (version?.status === 'pending') {
+      version.status = 'received';
+      version.isCurrent = true;
+      version.handledBy = receipt.receiver;
+      version.effectiveAt = receipt.receivedAt;
+    }
+    demand.timeline.push({ time: receipt.receivedAt, title: '客户需求已接收', text: receipt.receiver + '接收客户需求，并录入 4PL 组织信息；来源直连数据已锁定为只读。' });
+  }
+
   function receiveDemand() {
     if (demand.status !== 'pending') {
       ui.showToast('当前客户需求不是待接收状态', 'error');
       return;
     }
-    const org = demand.receiveOrg || {};
     const option = (value, label) => '<option value="' + esc(value) + '"' + (value === label ? ' selected' : '') + '>' + esc(value) + '</option>';
     openActionDialog({
       title: '接收客户需求',
@@ -1832,9 +1843,12 @@
         '<div class="demand-dialog-field field"><label for="receiveBusinessUnit">业务员经营单位</label><input id="receiveBusinessUnit" name="businessUnit" value="供应链物流科技" readonly></div>' +
         '<div class="demand-dialog-field field"><label for="receiveAccountingGroup">业务员核算组<span class="required">*</span></label><select id="receiveAccountingGroup" name="accountingGroup" required>' + option('业务一部') + '</select><div class="ui-field-message"></div></div>' +
         '<div class="demand-dialog-field field"><label for="receiveSalesmanCompany">业务员公司<span class="required">*</span></label><select id="receiveSalesmanCompany" name="salesmanCompany" required>' + option('厦门建发生生物流有限公司') + '</select><div class="ui-field-message"></div></div>' +
-                '</div>',
+        ui.receiveCompanyField(demand.ourCompany || listedDemand?.ourCompany) +
+        '</div>',
       confirmText: '确认接收',
+      onMount: ({ form }) => ui.bindReceiveCompany(form),
       onSubmit: async ({ form, submitBtn }) => {
+        if (submitBtn.disabled) return false;
         const requiredNames = ['salesperson', 'department', 'accountingGroup', 'salesmanCompany'];
         let valid = true;
         requiredNames.forEach((name) => {
@@ -1845,22 +1859,15 @@
           }
         });
         if (!valid) return false;
+        const receipt = ui.receiveOrganization(form, nowText());
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(320);
-        demand.receiveOrg = {
-          salesperson: form.elements.salesperson.value,
-          department: form.elements.department.value,
-          businessUnit: form.elements.businessUnit.value,
-          accountingGroup: form.elements.accountingGroup.value,
-          salesmanCompany: form.elements.salesmanCompany.value
-        };
-        demand.ourCompany = form.elements.salesmanCompany.value;
-        demand.status = 'received';
-        const receiverName = form.elements.salesperson.value;
-        demand.source.receiver = receiverName;
-        demand.source.receivedAt = nowText();
-        demand.timeline.push({ time: nowText(), title: '客户需求已接收', text: receiverName + '接收客户需求，并录入 4PL 组织信息；来源直连数据已锁定为只读。' });
         UIState.setButtonLoading(submitBtn, false);
+        if (!window.DemandData.saveReceipt(demand.no, receipt)) {
+          ui.showToast('接收结果保存失败，请重试', 'error');
+          return false;
+        }
+        applyReceipt(receipt);
         renderAll();
         ui.showToast('客户需求已接收，来源数据已锁定为只读', 'success');
       }
@@ -2444,12 +2451,6 @@
     ui.showToast('变更记录已导出', 'success');
   }
 
-  function handleMoreMenu() {
-    const menu = $('moreMenu');
-    menu.hidden = !menu.hidden;
-    $('moreBtn').setAttribute('aria-expanded', String(!menu.hidden));
-  }
-
   function handlePrimaryAction() {
     if (demand.status === 'created') return submitCreatedDemand('submit');
     if (demand.status === 'pending') {
@@ -2515,7 +2516,6 @@
       else rejectDemand();
     });
     if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').addEventListener('click', openCreateOrder);
-    if ($('modifyBtn')) $('modifyBtn').addEventListener('click', maintainVersion);
     $('historyBtn').addEventListener('click', openHistory);
     const historyDrawer = $('historyDrawer');
     historyDrawer.addEventListener('click', (event) => {
@@ -2524,26 +2524,6 @@
     $('historyExportBtn').addEventListener('click', exportVersions);
     $('viewCustomerOrdersBtn').addEventListener('click', () => {
       ui.openRelatedOrdersDrawer($('relatedOrdersDrawer'), { ...listedDemand, demandNo: demand.no, customer: demand.customer });
-    });
-    $('completeDemandBtn').addEventListener('click', completeDemand);
-    $('cancelCompleteBtn').addEventListener('click', cancelCompletion);
-    if ($('moreBtn')) $('moreBtn').addEventListener('click', (event) => {
-      event.stopPropagation();
-      handleMoreMenu();
-    });
-    if ($('moreMenu')) $('moreMenu').addEventListener('click', () => {
-      $('moreMenu').hidden = true;
-      $('moreBtn').setAttribute('aria-expanded', 'false');
-    });
-    document.addEventListener('click', (event) => {
-      if ($('moreMenu')) $('moreMenu').hidden = true;
-      if ($('moreBtn')) $('moreBtn').setAttribute('aria-expanded', 'false');
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        if ($('moreMenu')) $('moreMenu').hidden = true;
-        if ($('moreBtn')) $('moreBtn').setAttribute('aria-expanded', 'false');
-      }
     });
 
     $('createDemandForm').addEventListener('input', (event) => {
@@ -2738,6 +2718,18 @@
     });
     bindEvents();
     renderAll();
+    const inProgress = () => demand.status === 'received';
+    window.ExternalActions.register({
+      group: 'demand',
+      toolbar: $('demandHeadActions'),
+      buttonClass: 'btn',
+      getDocument: () => ({ no: demand.no, status: statusLabels[demand.status] }),
+      actions: {
+        'demand-version': { enabled: inProgress, run: maintainVersion },
+        'demand-complete': { enabled: inProgress, run: completeDemand },
+        'demand-reopen': { enabled: () => demand.status === 'completed', run: cancelCompletion }
+      }
+    });
     if (requestedAction === 'receive' || requestedAction === 'reject') {
       window.setTimeout(() => {
         if (demand.status !== 'pending') return;

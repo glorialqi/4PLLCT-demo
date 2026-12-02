@@ -530,6 +530,214 @@ html.feedback-active #detailActions { display: none !important; }
   white-space: nowrap;
 }
 .feedback-detail-body { padding: 16px; }
+.feedback-entrust { margin-bottom: 12px; }
+.feedback-view > .feedback-route-tabs {
+  position: sticky;
+  z-index: 8;
+  top: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm) var(--ui-radius-sm) 0 0;
+}
+.feedback-work-toolbar { border-top: 0; border-radius: 0 0 var(--ui-radius-sm) var(--ui-radius-sm); }
+.feedback-entrust summary {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 15px;
+  list-style: none;
+  cursor: pointer;
+}
+.feedback-entrust summary::after { margin-left: auto; color: var(--ui-primary); content: "展开"; }
+.feedback-entrust[open] summary::after { content: "收起"; }
+.feedback-entrust dl { margin: 0; padding: 13px 15px; border-top: 1px solid var(--ui-line-soft); }
+.feedback-work-head {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.feedback-work-head h2 { font-size: 14px; }
+.feedback-cargo-body { padding: 0 14px 14px; }
+.feedback-port-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 9px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface-muted);
+}
+.feedback-port-tabs button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 0;
+  border-top: 2px solid transparent;
+  color: var(--ui-text-secondary);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.feedback-port-tabs button span { margin-left: 7px; font-variant-numeric: tabular-nums; }
+.feedback-port-tabs button[aria-selected="true"] {
+  border-top-color: var(--ui-primary);
+  color: var(--ui-primary);
+  background: var(--ui-surface);
+}
+.feedback-cargo-body > .feedback-table-wrap { min-height: 128px; }
+.feedback-work-table { width: 100%; min-width: max-content; }
+.feedback-work-table th,
+.feedback-work-table td { white-space: nowrap; }
+.feedback-work-table tbody tr:nth-child(odd) { background: var(--ui-surface-muted); }
+.feedback-vessel-summary { margin: 0 14px; }
+.feedback-vessel-summary[hidden] { display: none; }
+.feedback-vessel-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 4px;
+  background: var(--ui-primary-soft);
+}
+.feedback-vessel-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.feedback-vessel-identity strong { color: var(--ui-text); }
+.feedback-vessel-selector { margin-top: 8px; }
+.feedback-vessel-selector button[aria-pressed="true"] { border-color: var(--ui-primary); color: var(--ui-primary); }
+.feedback-vessel-selector button + button { margin-left: 6px; }
+.feedback-voyage { display: grid; grid-template-columns: minmax(105px, 148px) minmax(0, 1fr); gap: 16px; }
+.feedback-voyage-ports { position: relative; align-self: start; padding-left: 12px; }
+.feedback-voyage-ports::before {
+  position: absolute;
+  top: 15px;
+  bottom: 15px;
+  left: 3px;
+  width: 1px;
+  background: var(--ui-line);
+  content: "";
+}
+.feedback-voyage-ports button {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--ui-text-secondary);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.feedback-voyage-ports button::before {
+  position: absolute;
+  top: 13px;
+  left: -12px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ui-muted);
+  border-radius: 50%;
+  background: var(--ui-surface);
+  content: "";
+}
+.feedback-voyage-ports button[aria-selected="true"] { color: var(--ui-primary); background: var(--ui-primary-soft); }
+.feedback-voyage-ports button[aria-selected="true"]::before { border-color: var(--ui-primary); }
+.feedback-voyage-port { min-width: 0; }
+.feedback-voyage-meta {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 4px;
+}
+.feedback-voyage-stages { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+.feedback-voyage-stage {
+  min-width: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  background: var(--ui-surface);
+}
+.feedback-voyage-stage h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  margin: 0;
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.feedback-voyage-stage h3::before {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ui-primary);
+  content: "";
+}
+.feedback-voyage-cargo h3::before,
+.feedback-voyage-departure h3::before { background: var(--ui-success); }
+.feedback-voyage-stage dl { margin: 0; padding: 0 11px; }
+.feedback-voyage-stage dl .feedback-field { padding: 10px 0; }
+.feedback-voyage-stage dl .feedback-field + .feedback-field { border-top: 1px solid var(--ui-line-soft); }
+.feedback-voyage-stage .feedback-field dd { font-weight: 600; }
+.feedback-voyage-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.feedback-voyage-card-head h3 { border: 0; }
+.feedback-voyage-cargo > .feedback-table-wrap { margin: 0 10px 10px; }
+.feedback-task-dialog {
+  width: min(710px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  box-shadow: 0 16px 48px rgba(15, 23, 42, .2);
+}
+.feedback-task-dialog::backdrop { background: rgba(15, 23, 42, .34); }
+.feedback-task-dialog > form { display: flex; max-height: calc(100vh - 34px); flex-direction: column; }
+.feedback-task-dialog .feedback-records-dialog-body { padding: 12px 16px; }
+.feedback-task-dialog .feedback-field-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.feedback-task-route { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+.feedback-track-note { margin: 0 0 10px; color: var(--ui-muted); font-size: 12px; }
+.feedback-track-ports { margin: 0; padding-left: 20px; }
+.feedback-track-ports h3 { margin-bottom: 3px; font-size: 13px; }
+.feedback-review-quantities { display: grid; gap: 10px; }
+.feedback-port-upload { margin-top: 12px; }
+@media (max-width: 980px) {
+  .feedback-voyage-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feedback-voyage-cargo { grid-column: span 2; }
+}
+@media (max-width: 600px) {
+  .feedback-voyage { grid-template-columns: minmax(0, 1fr); }
+  .feedback-voyage-ports { display: flex; }
+  .feedback-voyage-ports::before,
+  .feedback-voyage-ports button::before { display: none; }
+  .feedback-voyage-stages { grid-template-columns: minmax(0, 1fr); }
+  .feedback-voyage-cargo { grid-column: auto; }
+}
 .feedback-field-group + .feedback-field-group {
   margin-top: 17px;
   padding-top: 16px;
@@ -545,69 +753,6 @@ html.feedback-active #detailActions { display: none !important; }
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 13px 18px;
-}
-.feedback-voyage {
-  display: grid;
-  gap: 16px;
-  padding-left: 23px;
-}
-.feedback-voyage-port {
-  position: relative;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 5px;
-}
-.feedback-voyage-port::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 15px;
-  left: -23px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--ui-primary);
-  border-radius: 50%;
-  background: var(--ui-surface);
-}
-.feedback-voyage-port:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 21px;
-  bottom: -38px;
-  left: -18px;
-  width: 2px;
-  background: var(--ui-primary-line);
-}
-.feedback-voyage-port .feedback-voyage-meta {
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  margin: 0 0 12px;
-}
-.feedback-voyage-stages {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--ui-line-soft);
-  border-radius: 4px;
-  background: var(--ui-surface-muted);
-}
-.feedback-voyage-stage { position: relative; min-width: 0; padding: 10px 12px; }
-.feedback-voyage-stage + .feedback-voyage-stage { border-left: 1px solid var(--ui-line); }
-.feedback-voyage-stage + .feedback-voyage-stage::before {
-  content: "→";
-  position: absolute;
-  top: 10px;
-  left: -8px;
-  width: 15px;
-  color: var(--ui-muted);
-  background: var(--ui-surface-muted);
-  font-size: 12px;
-  text-align: center;
-}
-.feedback-voyage-stage h4 { margin: 0 0 8px; color: var(--ui-text); font-size: 12px; font-weight: 600; }
-.feedback-voyage-stage .feedback-field-grid {
-  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
-  gap: 8px 10px;
-  margin: 0;
 }
 .feedback-field { min-width: 0; }
 .feedback-field dt {
@@ -1080,21 +1225,9 @@ html.feedback-active #detailActions { display: none !important; }
   .feedback-edit-panel { width: 100vw; }
   .feedback-vessel-results { width: min(390px, calc(100vw - 36px)); }
   .feedback-edit-field-range { grid-column: auto; }
-  .feedback-voyage-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .feedback-voyage-stage:nth-child(n+3) { border-top: 1px solid var(--ui-line); }
-  .feedback-voyage-stage:nth-child(odd) { border-left: 0; }
-  .feedback-voyage-stage:nth-child(odd)::before { display: none; }
-
-
-
   .feedback-field-grid { grid-template-columns: 1fr; }
   .feedback-record-list li { grid-template-columns: 1fr; gap: 4px; }
   .feedback-record-owner { text-align: left; }
-}
-@media (max-width: 520px) {
-  .feedback-voyage-stages { grid-template-columns: minmax(0, 1fr); }
-  .feedback-voyage-stage + .feedback-voyage-stage { border-top: 1px solid var(--ui-line); border-left: 0; }
-  .feedback-voyage-stage + .feedback-voyage-stage::before { display: none; }
 }
 
 /* 任务验收状态 */

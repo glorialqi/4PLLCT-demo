@@ -11,13 +11,13 @@
       if (embedded) document.documentElement.classList.add('demand-embedded');
     })();
   </script>
-  <link rel="stylesheet" href="../assets/app.css">
+  <link rel="stylesheet" href="../assets/app.css?v=20261202a">
   <link rel="stylesheet" href="../assets/component-system.css">
   <link rel="stylesheet" href="../assets/query-conditions.css">
   <link rel="stylesheet" href="../assets/design-system.css">
   <link rel="stylesheet" href="../assets/ui-state.css">
   <link rel="stylesheet" href="../assets/accessibility.css">
-  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261201d">
+  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261202a">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 </head>
@@ -75,16 +75,8 @@
             <button class="btn danger" id="rejectPendingBtn" type="button" hidden>拒绝</button>
             <button class="btn primary" id="receivePendingBtn" type="button" hidden>接收</button>
             <button class="btn primary" id="startCustomerOrderBtn" type="button" hidden>发起客户订单</button>
-            <button class="btn outline-primary" id="modifyBtn" type="button" hidden>版本维护（系统直连）</button>
             <button class="btn" id="historyBtn" type="button" aria-haspopup="dialog" aria-controls="historyDrawer" hidden>查看历史版本</button>
             <button class="btn" id="viewCustomerOrdersBtn" type="button" aria-haspopup="dialog" hidden>查看客户订单</button>
-            <button class="btn" id="cancelCompleteBtn" type="button" aria-haspopup="dialog" hidden>取消完结（系统直连）</button>
-            <div class="demand-menu-wrap" id="moreActionWrap" hidden>
-              <button class="btn" id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false">更多</button>
-              <div class="demand-menu" id="moreMenu" role="menu" hidden>
-                <button type="button" role="menuitem" class="is-danger" id="completeDemandBtn" aria-haspopup="dialog">完结（系统直连）</button>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -401,9 +393,10 @@
   <div class="demand-toast" id="demandToast" role="status" aria-live="polite"></div>
   <script src="../assets/ui-state.js"></script>
   <script src="../assets/component-system.js"></script>
-  <script src="../assets/customer-demand-common.js?v=20261201e"></script>
-  <script src="../assets/customer-demand-data.js?v=20261201e"></script>
-  <script src="../assets/customer-demand-detail-v3.js?v=20261201g"></script>
+  <script src="../assets/customer-demand-common.js?v=20261202a"></script>
+  <script src="../assets/customer-demand-data.js?v=20261202a"></script>
+  <script src="../assets/external-actions.js"></script>
+  <script src="../assets/customer-demand-detail-v3.js?v=20261202b"></script>
 </body>
 </html>
 

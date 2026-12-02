@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>客户订单新增 - OMS</title>
-  <link rel="stylesheet" href="../assets/app.css">
+  <link rel="stylesheet" href="../assets/app.css?v=20261202a">
   <style>
     :root {
       --detail-blue: #2563eb;
@@ -746,7 +746,7 @@
   <link rel="stylesheet" href="../assets/accessibility.css">
   <link rel="stylesheet" href="../assets/customer-order-logistics.css">
   <link rel="stylesheet" href="../assets/customer-order-drawers.css">
-  <link rel="stylesheet" href="../assets/customer-order-feedback.css">
+  <link rel="stylesheet" href="../assets/customer-order-feedback.css?v=20261202b">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
   <link rel="stylesheet" href="../assets/customer-demand.css">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -910,7 +910,7 @@
           </div>
 
           <div class="page-head-spacer"></div>
-          <div class="head-primary-actions">
+          <div class="head-primary-actions" id="orderHeadActions">
             <button class="detail-btn" id="backToListBtn" type="button">返回</button><button class="detail-btn new-version-btn" id="viewNewVersionBtn" type="button" aria-haspopup="dialog" hidden>查看新版本</button>
             <div class="detail-actions document-actions" id="detailActions">
               <button class="detail-btn" id="saveDraftBtn" type="button">保存</button>
@@ -921,7 +921,6 @@
               <button class="detail-btn" id="attachmentBtn" type="button">附件</button>
               <button class="detail-btn outline-primary" id="fillLogisticsDemandBtn" type="button" hidden>填写物流需求</button>
               <button class="detail-btn outline-primary" id="startLogisticsArrangementBtn" type="button" hidden>发起物流安排</button>
-              <button class="detail-btn" id="versionMaintenanceBtn" type="button" hidden>版本维护</button>
               <button class="detail-btn" id="historyVersionBtn" type="button">历史版本</button>
               <button class="detail-btn" id="approvalProgressBtn" type="button">审批进度</button>
               <button class="detail-btn primary" id="completeOrderBtn" type="button" hidden>完结</button>
@@ -929,7 +928,7 @@
               <button class="detail-btn danger" id="cancelOrderBtn" type="button" hidden>取消订单</button>
               <button class="detail-btn danger" id="deleteVersionBtn" type="button" hidden>删除版本维护</button>
               <button class="detail-btn" id="cancelCompleteBtn" type="button" hidden>取消完结</button>
-              <button class="detail-btn primary" id="customerConfirmBtn" type="button" hidden>客户确认（系统直连）</button><button class="detail-btn primary" id="generateCrmContractBtn" type="button" hidden>发起CRM合同</button>
+              <button class="detail-btn primary" id="generateCrmContractBtn" type="button" hidden>发起CRM合同</button>
               <button class="detail-btn primary" id="initiateSignBtn" type="button" hidden>发起签署</button>
               <button class="detail-btn" id="withdrawSignBtn" type="button" hidden>撤销签署（E建签签约）</button>
               <button class="detail-btn primary" id="reclaimOriginalBtn" type="button" hidden>正本回收（线下签约）</button>
@@ -1321,9 +1320,14 @@
           </div>
         </section>
 
-        <section class="detail-view feedback-view" id="feedbackView" role="tabpanel" aria-labelledby="feedbackTab" hidden><div class="feedback-overview">
+        <section class="detail-view feedback-view" id="feedbackView" role="tabpanel" aria-labelledby="feedbackTab" hidden>
+          <details class="feedback-overview feedback-entrust" id="feedbackEntrust">
+            <summary><span class="feedback-title">运输委托信息</span><span id="feedbackEntrustReference" class="feedback-version"></span></summary>
+            <dl class="feedback-field-grid" id="feedbackEntrustFields"></dl>
+          </details>
+          <div class="feedback-route-tabs" id="feedbackRouteTabs" role="tablist" aria-label="履约线路"></div>
+          <div class="feedback-overview feedback-work-toolbar">
             <div class="feedback-route-toolbar">
-              <div class="feedback-route-tabs" id="feedbackRouteTabs" role="tablist" aria-label="履约线路"></div>
               <div class="feedback-route-actionbar">
                 <div class="feedback-route-meta">
                   <span>发布状态 <strong id="feedbackReleaseState">待反馈</strong></span>
@@ -1336,10 +1340,6 @@
                     <button class="detail-btn outline-primary" type="button" data-feedback-edit="vessel">船舶信息</button>
                   </div>
                   <div class="feedback-route-action-group">
-                    <button class="detail-btn outline-primary" id="declareVesselBtn" type="button">宣船</button>
-                    <button class="detail-btn danger" id="cancelDeclarationBtn" type="button" hidden>取消宣船</button>
-                  </div>
-                  <div class="feedback-route-action-group">
                     <button class="detail-btn outline-primary" id="startAcceptanceBtn" type="button">发起验收申请</button>
                     <button class="detail-btn outline-primary" id="viewAcceptanceBtn" type="button">查看验收申请</button>
                     <button class="detail-btn outline-primary" id="selectSupplierFeedbackBtn" type="button">拷贝下游供应商反馈</button>
@@ -1350,21 +1350,55 @@
                   </div>
                 </div>
               </div>
-            </div><div class="feedback-rail-wrap"><div class="feedback-rail" id="feedbackRail" role="tablist" aria-label="履约作业节点"></div></div>
+            </div>
           </div>
-
-
           <div class="feedback-main-grid">
+            <section class="feedback-detail" aria-labelledby="feedbackCargoTitle">
+              <div class="feedback-work-head">
+                <h2 class="feedback-detail-title" id="feedbackCargoTitle">货物反馈信息</h2><span class="feedback-state" id="feedbackCargoState"></span>
+                <div class="feedback-route-actions">
+                  <button class="detail-btn" id="feedbackTaskDetailsBtn" type="button">查看任务详情</button>
+                  <button class="detail-btn outline-primary" id="feedbackTrackBtn" type="button">实时轨迹跟踪</button>
+                  <button class="detail-btn danger" id="feedbackRejectCargoBtn" type="button">全部驳回</button>
+                  <button class="detail-btn primary" id="feedbackConfirmCargoBtn" type="button">确认签收数量</button>
+                </div>
+              </div>
+              <div class="feedback-cargo-body">
+                <div class="feedback-port-tabs" id="feedbackCargoPorts" role="tablist" aria-label="货物反馈港口"></div>
+                <div class="feedback-table-wrap" id="feedbackCargoBody" role="tabpanel" aria-label="所选港口货物反馈"></div>
+              </div>
+            </section>
             <section class="feedback-detail" aria-labelledby="feedbackDetailTitle">
-              <div class="feedback-detail-head"><div><h2 class="feedback-detail-title" id="feedbackDetailTitle">节点详情</h2></div><span class="feedback-state" id="feedbackDetailState"></span><span class="feedback-detail-time" id="feedbackDetailTime"></span></div>
+              <div class="feedback-work-head"><h2 class="feedback-detail-title" id="feedbackDetailTitle">反馈明细</h2><div class="feedback-route-actions"><button class="detail-btn primary" id="feedbackAddVesselBtn" type="button">新增船舶</button></div></div>
+              <div class="feedback-vessel-summary" id="feedbackVesselSummary">
+                <div class="feedback-vessel-strip">
+                  <div class="feedback-vessel-identity" id="feedbackVesselIdentity"></div>
+                  <div class="feedback-route-actions">
+                    <button class="detail-btn" id="feedbackVesselHistoryBtn" type="button">邮件历史</button>
+                    <button class="detail-btn outline-primary" id="declareVesselBtn" type="button">宣船</button>
+                    <button class="detail-btn danger" id="cancelDeclarationBtn" type="button" hidden>取消宣船</button>
+                    <button class="detail-btn outline-primary" id="feedbackVesselConfirmBtn" type="button">手动确认</button>
+                    <button class="detail-btn danger" id="feedbackRemoveVesselBtn" type="button">删除</button>
+                    <button class="detail-btn" id="feedbackEditVesselBtn" type="button" data-feedback-edit="vessel">编辑</button>
+                  </div>
+                </div>
+                <div class="feedback-vessel-selector" id="feedbackVesselSelector" hidden></div>
+              </div>
               <div class="feedback-detail-body" id="feedbackDetailBody"></div>
             </section>
-          </div></section>
+          </div>
+        </section>
       </main>
     </section>
   </div>
 
-  <div class="feedback-node-tooltip" id="feedbackNodeTooltip" role="tooltip" hidden></div>
+  <dialog class="feedback-task-dialog" id="feedbackTaskDialog" aria-labelledby="feedbackTaskDialogTitle">
+    <form method="dialog">
+      <div class="feedback-records-dialog-head"><h2 class="feedback-preview-title" id="feedbackTaskDialogTitle"></h2><button class="feedback-preview-close" type="submit" value="cancel" formnovalidate aria-label="关闭"><svg><use href="#p-close"/></svg></button></div>
+      <div class="feedback-records-dialog-body" id="feedbackTaskDialogBody"></div>
+      <div class="feedback-preview-foot"><button class="detail-btn" type="submit" value="cancel" formnovalidate id="feedbackTaskDialogClose">关闭</button><button class="detail-btn primary" type="submit" value="confirm" id="feedbackTaskDialogConfirm" hidden>确认</button></div>
+    </form>
+  </dialog>
 
   <div class="feedback-preview-backdrop" id="feedbackPreviewBackdrop" hidden>
     <section class="feedback-preview" role="dialog" aria-modal="true" aria-labelledby="feedbackPreviewTitle">
@@ -1572,7 +1606,7 @@
       } catch (error) {}
     })();
   </script>
-  <script src="../assets/prototype-data.js?v=20261201d"></script>
+  <script src="../assets/prototype-data.js?v=20261202a"></script>
   <script src="../assets/customer-order-logistics.js?v=20261201a"></script>
   <script src="../assets/customer-order-new-version.js"></script>
   <script>
@@ -1599,9 +1633,10 @@
     })();
   </script>
   <script src="../assets/ui-state.js"></script>
-  <script src="../assets/customer-order-detail.js?v=20261201f"></script>
+  <script src="../assets/external-actions.js"></script>
+  <script src="../assets/customer-order-detail.js?v=20261202a"></script>
   <script src="../assets/customer-order-contract-link.js?v=20261201d"></script>
-  <script src="../assets/customer-order-feedback.js"></script>
+  <script src="../assets/customer-order-feedback.js?v=20261202b"></script>
   <script>
     (() => {
       const scope = document.getElementById('orderDetailForm');
@@ -1634,7 +1669,7 @@
         completed: ['cancelCompleteBtn']
       };
       const commonOrderMenu = ['historyVersionBtn', 'viewContractBtn', 'approvalProgressBtn'];
-      const fulfillmentMenu = ['viewLogisticsPlanBtn', 'versionMaintenanceBtn', ...commonOrderMenu, 'cancelOrderBtn'];
+      const fulfillmentMenu = ['viewLogisticsPlanBtn', ...commonOrderMenu, 'cancelOrderBtn'];
       const moreMenuHost = document.getElementById('detailMoreMenu');
       const moreToggle = document.getElementById('detailMoreToggle');
       const logistics = window.CustomerOrderLogistics;
@@ -1673,18 +1708,17 @@
         moreMenuHost.hidden = true;
         moreToggle.setAttribute('aria-expanded', 'false');
       };
+      const isInFulfillment = (status) => status === '待履约' || status === '履约中';
       const syncOrderDocumentActions = () => {
         const bar = document.getElementById('detailActions');
         if (!bar || !moreMenuHost || !moreToggle) return;
         const status = document.getElementById('orderStatusField')?.textContent.trim() || '';
-        const inFulfillment = status === '待履约' || status === '履约中';
-        const confirmationStatus = document.querySelector('[data-order-confirmation-status-field]')?.dataset.status || '';
+        const inFulfillment = isInFulfillment(status);
         let sequence = [];
         if (status === '创建' || status === '驳回') sequence = orderActionSequences.draft;
         else if (inFulfillment) sequence = orderActionSequences.fulfillment.slice();
         else if (status === '已完结') sequence = orderActionSequences.completed;
         if (inFulfillment) {
-          if (confirmationStatus !== '已确认') sequence.unshift('customerConfirmBtn');
           syncFulfillmentLogisticsActions();
         } else {
           const contractStatus = document.getElementById('orderContractOverviewStatus')?.textContent.trim() || '';
@@ -1703,7 +1737,6 @@
           ? fulfillmentMenu
           : (status === '已取消' ? commonOrderMenu : ['viewLogisticsPlanBtn', ...commonOrderMenu]);
         window.__visibleOrderActionIds = [...primarySequence, ...secondarySequence];
-        document.getElementById('versionMaintenanceBtn').textContent = inFulfillment ? '版本维护（系统直连）' : '版本维护';
         document.querySelectorAll('#detailActions .detail-btn, #detailMoreMenu .detail-btn').forEach((button) => { button.hidden = true; });
         primarySequence.forEach((id) => {
           const button = document.getElementById(id);
@@ -2005,7 +2038,28 @@
         if (window.self !== window.top || new URLSearchParams(window.location.search).get('embed') === '1') url.searchParams.set('embed', '1');
         window.location.href = url.href;
       };
-      document.getElementById('versionMaintenanceBtn')?.addEventListener('click', launchVersionMaintenance);
+      const order = window.OrderDetailPage;
+      const orderStatusField = document.getElementById('orderStatusField');
+      const currentOrderStatus = () => orderStatusField.textContent.trim();
+      const canRunOrderActions = () => Boolean(order && isInFulfillment(currentOrderStatus()));
+      const showOrderInfo = () => document.getElementById('orderInfoTab')?.click();
+      window.ExternalActions.register({
+        group: 'order',
+        toolbar: document.getElementById('orderHeadActions'),
+        buttonClass: 'detail-btn',
+        getDocument: () => ({ no: order?.no, status: currentOrderStatus() }),
+        actions: {
+          'order-sign': {
+            enabled: () => canRunOrderActions() && ['', '未确认'].includes(order.record.orderConfirmationStatus || '')
+              && (!window.PrototypeAccess || window.PrototypeAccess.can('customerOrders.edit')),
+            run: () => { showOrderInfo(); order.confirmOrder(); }
+          },
+          'order-version': {
+            enabled: canRunOrderActions,
+            run: () => { showOrderInfo(); launchVersionMaintenance(); }
+          }
+        }
+      });
       showDocumentActionMessage('viewLogisticsPlanBtn', '已打开该客户订单的物流委托列表。');
       const showLogisticsFeedback = (message, kind) => UIState.showFormAlert(scope, kind, message);
       document.getElementById('fillLogisticsDemandBtn').addEventListener('click', () => {

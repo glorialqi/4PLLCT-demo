@@ -46,6 +46,128 @@
     else dialog.removeAttribute('open');
   }
 
+  function receiveCompanyField(value) {
+    return '<div class="demand-dialog-field field" data-receive-company>' +
+      '<label for="receiveOurCompany">我方公司</label>' +
+      '<div class="demand-company-control">' +
+        '<input id="receiveOurCompany" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="receiveCompanyOptions" autocomplete="off" placeholder="请选择或搜索公司" value="' + escapeHtml(value || '') + '">' +
+        '<button type="button" class="demand-company-toggle" aria-label="展开我方公司选项" aria-controls="receiveCompanyOptions" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>' +
+      '</div>' +
+      '<div class="demand-company-dropdown" hidden><div id="receiveCompanyOptions" role="listbox" aria-label="我方公司选项"></div><div class="demand-company-empty" role="status" hidden>暂无匹配公司</div></div>' +
+      '<input name="ourCompany" type="hidden" value="' + escapeHtml(value || '') + '">' +
+    '</div>';
+  }
+
+  function bindReceiveCompany(form) {
+    const field = form.querySelector('[data-receive-company]');
+    const input = field.querySelector('[role="combobox"]');
+    const toggle = field.querySelector('.demand-company-toggle');
+    const dropdown = field.querySelector('.demand-company-dropdown');
+    const list = field.querySelector('[role="listbox"]');
+    const empty = field.querySelector('.demand-company-empty');
+    const selection = form.elements.ourCompany;
+    const companies = [...new Set([...window.DemandData.companyOptions, selection.value].filter(Boolean))];
+    let results = [];
+    let activeIndex = -1;
+
+    function highlight(index) {
+      activeIndex = index;
+      Array.from(list.children).forEach((option, optionIndex) => {
+        option.classList.toggle('is-active', optionIndex === index);
+      });
+      if (index < 0) input.removeAttribute('aria-activedescendant');
+      else {
+        input.setAttribute('aria-activedescendant', list.children[index].id);
+        list.children[index].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function showOptions(query) {
+      const keyword = query.trim().toLocaleLowerCase();
+      results = companies.filter((company) => company.toLocaleLowerCase().includes(keyword));
+      list.replaceChildren(...results.map((company, index) => {
+        const option = document.createElement('div');
+        option.id = 'receiveCompanyOption' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(company === selection.value));
+        option.textContent = company;
+        return option;
+      }));
+      empty.hidden = results.length > 0;
+      dropdown.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      highlight(-1);
+      dropdown.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    function closeOptions() {
+      input.value = selection.value;
+      dropdown.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+
+    function selectCompany(company) {
+      selection.value = company;
+      closeOptions();
+      input.focus();
+    }
+
+    function openAll() {
+      input.focus();
+      input.select();
+      showOptions('');
+    }
+
+    input.addEventListener('click', () => { if (dropdown.hidden) openAll(); });
+    toggle.addEventListener('mousedown', (event) => event.preventDefault());
+    toggle.addEventListener('click', () => { if (dropdown.hidden) openAll(); else closeOptions(); });
+    input.addEventListener('input', () => showOptions(input.value));
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('blur', closeOptions);
+    list.addEventListener('mousedown', (event) => event.preventDefault());
+    list.addEventListener('click', (event) => {
+      const option = event.target.closest('[role="option"]');
+      if (option) selectCompany(option.textContent);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (dropdown.hidden) showOptions('');
+        if (!results.length) return;
+        const next = event.key === 'ArrowDown'
+          ? Math.min(activeIndex + 1, results.length - 1)
+          : (activeIndex < 0 ? results.length - 1 : Math.max(activeIndex - 1, 0));
+        highlight(next);
+      } else if (event.key === 'Enter' && !dropdown.hidden) {
+        event.preventDefault();
+        const match = results[activeIndex] || results.find((company) => company === input.value.trim()) || (results.length === 1 ? results[0] : '');
+        if (match) selectCompany(match);
+      } else if (event.key === 'Escape' && !dropdown.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeOptions();
+      }
+    });
+  }
+
+  function receiveOrganization(form, receivedAt) {
+    const value = (name) => form.elements[name].value;
+    return {
+      ourCompany: value('ourCompany'),
+      receiveOrg: {
+        salesperson: value('salesperson'),
+        department: value('department'),
+        businessUnit: value('businessUnit'),
+        accountingGroup: value('accountingGroup'),
+        salesmanCompany: value('salesmanCompany')
+      },
+      receiver: value('salesperson'),
+      receivedAt
+    };
+  }
+
   function notifyParent(page, view) {
     if (!embedded || !window.parent || window.parent === window) return;
     window.parent.postMessage({ type: 'ct-page-ready', page, view }, '*');
@@ -111,6 +233,9 @@
     delay,
     openDialog,
     closeDialog,
+    receiveCompanyField,
+    bindReceiveCompany,
+    receiveOrganization,
     notifyParent,
     statusTag,
     openRelatedOrdersDrawer,

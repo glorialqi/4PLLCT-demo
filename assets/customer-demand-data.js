@@ -1,6 +1,31 @@
 (function () {
   'use strict';
 
+  const companyOptions = [
+    '厦门建发生生物流有限公司',
+    '厦门建发物流有限公司',
+    '厦门建发亚投新能源物流有限公司',
+    '建发物流（上海）有限公司'
+  ];
+  const receiptKey = (no) => 'ct:customerDemandReceipt:' + no;
+
+  function readReceipt(no) {
+    try {
+      return JSON.parse(sessionStorage.getItem(receiptKey(no)) || 'null');
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function saveReceipt(no, receipt) {
+    try {
+      sessionStorage.setItem(receiptKey(no), JSON.stringify(receipt));
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
   function makeRows() {
     const base = {
       version: 'V1',
@@ -197,8 +222,11 @@
         ],
         lineCount: 2, receivedAt: '2026-12-01 10:30', updatedAt: '2026-12-01 16:20'
       })
-    ];
+    ].map((row) => {
+      const receipt = row.status === 'pending' ? readReceipt(row.demandNo) : null;
+      return receipt ? { ...row, ...receipt, status: 'received', updatedAt: receipt.receivedAt } : row;
+    });
   }
 
-  window.DemandData = { makeRows };
+  window.DemandData = { makeRows, companyOptions, readReceipt, saveReceipt };
 })();
