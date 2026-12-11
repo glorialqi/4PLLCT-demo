@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../assets/design-system.css?v=20261126a">
   <link rel="stylesheet" href="../assets/ui-state.css?v=20261126a">
   <link rel="stylesheet" href="../assets/accessibility.css?v=20261126a">
-  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261202a">
+  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261210b">
   <link rel="stylesheet" href="../assets/customer-workbench.css?v=20261126a">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 </head>
@@ -49,7 +49,7 @@
 
       <main class="demand-content">
         <div class="demand-list-page">
-          <section class="ct-query-card" aria-label="客户需求查询条件">
+          <section class="ct-query-card" aria-label="租船订舱单查询条件">
             <div class="ct-query-head">
               <button class="ct-query-title" id="queryToggle" type="button" aria-expanded="true" aria-controls="queryBody"><span class="ct-query-caret" aria-hidden="true">▼</span>查询条件</button>
               <div class="ct-query-actions">
@@ -73,11 +73,11 @@
                 </div>
                 <div class="query-field">
                   <label for="querySourceSystem">来源系统</label>
-                  <select id="querySourceSystem"><option value="">请选择</option><option>SSP</option><option>其他系统</option></select>
+                  <select id="querySourceSystem"><option value="">请选择</option><option>SSP</option><option>4PL控制塔</option></select>
                 </div>
                 <div class="query-field">
                   <label for="querySourceType">来源类型</label>
-                  <select id="querySourceType"><option value="">请选择</option><option>服务要求</option><option>客户需求单</option></select>
+                  <select id="querySourceType"><option value="">请选择</option><option>服务要求</option><option>手工创建</option></select>
                 </div>
                 <div class="query-field">
                   <label for="querySourceNo">来源单号</label>
@@ -121,8 +121,9 @@
 
           <section class="demand-table-card" aria-label="租船订舱单列表">
             <div class="demand-list-tabs-row">
-              <div class="status-tabs" role="tablist" aria-label="客户需求状态">
+              <div class="status-tabs" role="tablist" aria-label="租船订舱单状态">
                 <button class="status-tab active" type="button" data-status="all" role="tab" aria-selected="true">全部(0)</button>
+                <button class="status-tab" type="button" data-status="created" role="tab" aria-selected="false">创建(0)</button>
                 <button class="status-tab" type="button" data-status="pending" role="tab" aria-selected="false">待接收(0)</button>
                 <button class="status-tab" type="button" data-status="received" role="tab" aria-selected="false">执行中(0)</button>
                 <button class="status-tab" type="button" data-status="rejected" role="tab" aria-selected="false">已拒绝(0)</button>
@@ -133,12 +134,12 @@
                 新增
               </button>
             </div>
-            <div class="demand-table-scroll demand-list-table-scroll ui-table-state-host" id="demandTableHost" role="region" aria-label="客户需求表格，可横向滚动" tabindex="0">
+            <div class="demand-table-scroll demand-list-table-scroll ui-table-state-host" id="demandTableHost" role="region" aria-label="租船订舱单表格，可横向滚动" tabindex="0">
               <table class="demand-table demand-list-table" aria-label="租船订舱单列表">
                 <thead>
                   <tr>
                     <th class="sticky-no">租船订舱单号</th>
-                    <th>版本号</th>
+                    <th>最新版本</th>
                     <th>需求状态</th>
                     <th>订单生成进度</th>
                     <th>客户</th>
@@ -158,7 +159,7 @@
                 <tbody id="demandTableBody"></tbody>
               </table>
             </div>
-            <div class="pager" aria-label="客户需求分页">
+            <div class="pager" aria-label="租船订舱单分页">
               <span class="demand-pager-summary" id="pagerSummary">共 0 条</span>
               <div class="demand-pager-pages" id="pagerPages"></div>
               <button id="prevPageBtn" type="button" aria-label="上一页">上一页</button>
@@ -172,13 +173,14 @@
   </div>
 
   <dialog class="demand-dialog" id="relationDialog" aria-labelledby="relationDialogTitle"></dialog>
+  <dialog class="demand-dialog demand-order-products-dialog" id="orderProductDialog" aria-labelledby="orderProductDialogTitle"></dialog>
   <dialog class="demand-dialog demand-logistics-drawer demand-related-orders-drawer" id="relatedOrdersDrawer" aria-labelledby="relatedOrdersDrawerTitle"></dialog>
   <div class="demand-toast" id="demandToast" role="status" aria-live="polite"></div>
   <script src="../assets/ui-state.js?v=20261126a"></script>
   <script src="../assets/component-system.js?v=20261126a"></script>
-  <script src="../assets/customer-demand-common.js?v=20261202a"></script>
-  <script src="../assets/customer-demand-data.js?v=20261202a"></script>
-  <script src="../assets/customer-demand-list.js?v=20261202a"></script>
+  <script src="../assets/customer-demand-common.js?v=20261210b"></script>
+  <script src="../assets/customer-demand-data.js?v=20261209a"></script>
+  <script src="../assets/customer-demand-list.js?v=20261210b"></script>
 </body>
 </html>
 

@@ -189,41 +189,94 @@
       ' ' + escapeHtml(extraClass || '') + '">' + escapeHtml(label) + '</span>';
   }
 
-  function openRelatedOrdersDrawer(relatedOrdersDrawer, row) {
-    if (!relatedOrdersDrawer || !row) return;
-    const orders = Array.isArray(row.orders) ? row.orders : [];
-    const orderRows = orders.map((order) => {
-      const orderUrl = 'customer-order-detail-prototype.html?no=' + encodeURIComponent(order.id) + '&from=customer-demand-list-prototype.html' + (embedded ? '&embed=1' : '');
-      const requirement = (row.origin || '--') + ' → ' + (row.destination || '--');
-      return '<tr data-related-order-id="' + escapeHtml(order.id) + '">' +
-        '<td><div class="demand-order-identity-title"><a class="demand-cell-link" href="' + orderUrl + '">' + escapeHtml(order.id) + '</a>' + statusTag(order.status, order.statusTone) + '</div>' +
-          '<span class="demand-order-customer">' + escapeHtml(row.customer) + '</span>' +
-          '<div class="demand-order-business-tags"><span class="demand-version-chip">' + escapeHtml(row.bizType || '出口') + '</span><span class="demand-version-chip">' + escapeHtml(row.transportType || '水运') + '</span><span class="demand-version-chip">件杂</span></div></td>' +
-        '<td><div class="demand-related-product"><strong>' + escapeHtml(order.productName) + '</strong><span>' + escapeHtml(order.productQty) + ' ' + escapeHtml(order.productUnit) + '</span></div></td>' +
-        '<td><div class="demand-order-requirement"><strong>' + escapeHtml(requirement) + '</strong><span>服务范围：' + escapeHtml(row.serviceScope || '运输') + '</span><span>最迟装运：' + escapeHtml(row.latestShipmentDate || '--') + '</span></div></td>' +
-        '<td>' + escapeHtml(order.supplier || '--') + '</td>' +
-        '<td>' + statusTag(order.status, order.statusTone) + '</td>' +
-        '<td><div class="demand-order-vessel">' + statusTag(order.vesselDeclaration || '待宣船', order.vesselDeclarationTone || 'pending') + '<strong>' + escapeHtml(order.vesselDetail || '--') + '</strong><span>' + escapeHtml(order.vesselUpdatedAt || '--') + '</span></div></td>' +
-        '<td><div class="demand-order-finance"><span>预收：' + escapeHtml(order.estimatedRevenue) + '</span><span>预成本：' + escapeHtml(order.estimatedCost) + '</span><strong>预毛利：' + escapeHtml(order.estimatedGross) + '</strong></div></td>' +
-        '<td><div class="demand-order-finance"><span>实收：' + escapeHtml(order.actualRevenue) + '</span><span>实成本：' + escapeHtml(order.actualCost) + '</span><strong>实毛利：' + escapeHtml(order.actualGross) + '</strong></div></td>' +
-        '<td><div class="demand-order-settlement"><span><b>对账</b>' + statusTag(order.reconciliationStatus, order.reconciliationStatus === '已对账' ? 'done' : 'pending') + '</span><span><b>开票</b>' + statusTag(order.invoiceStatus, order.invoiceStatus === '已开票' ? 'done' : 'pending') + '</span><span><b>收款</b>' + statusTag(order.receiptStatus, order.receiptStatus === '已收款' ? 'done' : 'pending') + '</span></div></td>' +
-        '<td>' + escapeHtml(order.salesperson) + '</td>' +
-        '<td>' + escapeHtml(order.department) + '</td>' +
-        '<td>' + escapeHtml(order.company) + '</td>' +
-        '<td><a class="btn link" href="' + orderUrl + '">查看</a></td>' +
-      '</tr>';
+  function openOrderProductDialog(row, onConfirm) {
+    if (!row || row.status !== 'received' || !row.lineItems.length) {
+      showToast('当前租船订舱单没有可发起订单的商品', 'error');
+      return;
+    }
+    const dialog = document.getElementById('orderProductDialog');
+    const rows = row.lineItems.map((line) => {
+      const required = Number(line.qty || 0);
+      const arranged = Number(line.generatedQty || 0);
+      const remaining = Math.max(required - arranged, 0);
+      const quantity = (value) => escapeHtml(value) + ' ' + escapeHtml(line.unit || '');
+      return '<tr><td class="demand-order-product-select"><input type="checkbox" name="productId" value="' +
+        escapeHtml(line.id) + '" aria-label="选择' + escapeHtml(line.name) + '"></td><td>' +
+        escapeHtml(line.name) + '</td><td class="num">' + quantity(required) + '</td><td class="num">' +
+        quantity(arranged) + '</td><td class="num">' + quantity(remaining) + '</td></tr>';
     }).join('');
-    const rows = orders.length
-      ? '<div class="demand-data-table-wrap demand-related-orders-table-wrap"><table class="demand-data-table demand-related-orders-table" aria-label="关联客户订单列表"><thead><tr><th>客户订单与业务分类</th><th>商品标的及数量</th><th>客户要求</th><th>物流供应商</th><th>履约状态</th><th>宣船情况</th><th>预估收入 / 成本 / 毛利</th><th>实际收入 / 成本 / 毛利</th><th>客户侧结算状态</th><th>业务员</th><th>部门</th><th>公司</th><th>操作</th></tr></thead><tbody>' + orderRows + '</tbody></table></div>'
-      : '<div class="demand-related-orders-empty"><svg aria-hidden="true"><use href="#p-order"/></svg><strong>暂无关联客户订单</strong><p>当前租船订舱单尚未生成客户订单。</p></div>';
-    relatedOrdersDrawer.innerHTML = '<div class="demand-logistics-drawer-shell demand-related-orders-shell">' +
-      '<div class="demand-dialog-head"><div><h2 id="relatedOrdersDrawerTitle">查看客户订单（' + orders.length + '）</h2><span class="demand-logistics-drawer-caption">租船订舱单 ' + escapeHtml(row.demandNo) + ' · 客户 ' + escapeHtml(row.customer) + '</span></div>' +
-      '<button class="demand-dialog-close" type="button" data-related-orders-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
-      '<div class="demand-related-orders-body">' + rows + '</div></div>';
-    relatedOrdersDrawer.onclick = (event) => {
-      if (event.target === relatedOrdersDrawer || event.target.closest('[data-related-orders-close]')) closeDialog(relatedOrdersDrawer);
+    dialog.innerHTML = '<form novalidate><div class="demand-dialog-head"><h2 id="orderProductDialogTitle">发起客户订单</h2>' +
+      '<button class="demand-dialog-close" type="button" data-order-product-close aria-label="关闭">' +
+      '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="demand-dialog-body"><p class="demand-dialog-copy">租船订舱单 ' + escapeHtml(row.demandNo) + '</p>' +
+      '<div class="demand-data-table-wrap"><table class="demand-data-table demand-order-product-table" aria-label="选择客户订单商品">' +
+      '<thead><tr><th scope="col" class="demand-order-product-select"><input type="checkbox" data-order-products-all aria-label="全选商品"></th>' +
+      '<th scope="col">商品中文名</th><th scope="col" class="num">标准数量</th>' +
+      '<th scope="col" class="num">已安排数量</th><th scope="col" class="num">未安排数量</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div></div><div class="demand-dialog-footer">' +
+      '<span class="demand-order-product-count" role="status" aria-live="polite">已选 0 项</span>' +
+      '<button class="btn" type="button" data-order-product-close>取消</button>' +
+      '<button class="btn primary" type="submit" disabled>确认</button></div></form>';
+    const form = dialog.querySelector('form');
+    const selectAll = form.querySelector('[data-order-products-all]');
+    const inputs = Array.from(form.querySelectorAll('input[name="productId"]'));
+    const submit = form.querySelector('button[type="submit"]');
+    form.addEventListener('change', (event) => {
+      if (event.target === selectAll) inputs.forEach((input) => { input.checked = selectAll.checked; });
+      const count = inputs.filter((input) => input.checked).length;
+      selectAll.checked = count === inputs.length;
+      selectAll.indeterminate = count > 0 && count < inputs.length;
+      submit.disabled = count === 0;
+      form.querySelector('.demand-order-product-count').textContent = '已选 ' + count + ' 项';
+      inputs.forEach((input) => input.closest('tr').classList.toggle('is-selected', input.checked));
+    });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const selectedIds = inputs.filter((input) => input.checked).map((input) => input.value);
+      if (submit.disabled || !selectedIds.length) return;
+      submit.disabled = true;
+      try {
+        if (await onConfirm(selectedIds) !== false) closeDialog(dialog);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    dialog.querySelectorAll('[data-order-product-close]').forEach((button) => {
+      button.addEventListener('click', () => closeDialog(dialog));
+    });
+    openDialog(dialog);
+  }
+
+  function openRelatedOrdersDrawer(drawer, row) {
+    if (!drawer || !row?.orders?.length) return;
+    const orderRows = row.orders.map((order) => {
+      const orderUrl = 'customer-order-detail-prototype.html?no=' + encodeURIComponent(order.id) +
+        '&from=customer-demand-list-prototype.html' + (embedded ? '&embed=1' : '');
+      const contract = order.contractNo
+        ? '<div class="demand-related-contract"><strong>' + escapeHtml(order.contractNo) + '</strong><span>' +
+          escapeHtml(order.contractVersion || '--') + ' · ' + escapeHtml(order.contractStatus || '--') + '</span></div>'
+        : '<span class="demand-muted">未关联客户合同</span>';
+      const products = (order.products || []).map((product) =>
+        '<div class="demand-related-product"><strong>' + escapeHtml(product.name) + '</strong><span>' +
+        escapeHtml(product.qty) + ' ' + escapeHtml(product.unit) + '</span></div>').join('');
+      return '<tr><td><div class="demand-order-identity-title"><a class="demand-cell-link" href="' +
+        orderUrl + '">' + escapeHtml(order.id) + '</a>' + statusTag(order.status, order.statusTone) +
+        '</div></td><td>' + contract + '</td><td>' + (products || '--') + '</td></tr>';
+    }).join('');
+    drawer.innerHTML = '<div class="demand-logistics-drawer-shell demand-related-orders-shell">' +
+      '<div class="demand-dialog-head"><div><h2 id="relatedOrdersDrawerTitle">查看客户订单（' +
+      row.orders.length + '）</h2><span class="demand-logistics-drawer-caption">租船订舱单 ' +
+      escapeHtml(row.demandNo) + ' · 客户 ' + escapeHtml(row.customer) + '</span></div>' +
+      '<button class="demand-dialog-close" type="button" data-related-orders-close aria-label="关闭">' +
+      '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="demand-related-orders-body"><div class="demand-data-table-wrap demand-related-orders-table-wrap">' +
+      '<table class="demand-data-table demand-related-orders-table" aria-label="关联客户订单列表">' +
+      '<thead><tr><th scope="col">客户订单</th><th scope="col">客户合同</th><th scope="col">订单商品及数量</th></tr></thead>' +
+      '<tbody>' + orderRows + '</tbody></table></div></div></div>';
+    drawer.onclick = (event) => {
+      if (event.target === drawer || event.target.closest('[data-related-orders-close]')) closeDialog(drawer);
     };
-    openDialog(relatedOrdersDrawer);
+    openDialog(drawer);
   }
 
   window.DemandUI = {
@@ -238,6 +291,7 @@
     receiveOrganization,
     notifyParent,
     statusTag,
+    openOrderProductDialog,
     openRelatedOrdersDrawer,
     statusTone
   };

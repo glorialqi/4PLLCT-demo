@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../assets/design-system.css">
   <link rel="stylesheet" href="../assets/ui-state.css">
   <link rel="stylesheet" href="../assets/accessibility.css">
-  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261202a">
+  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261210b">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 </head>
@@ -62,7 +62,6 @@
           <div class="demand-page-identity">
             <div class="demand-title-line">
               <h1 id="demandPageTitle">租船订舱单详情</h1>
-              <span id="headerNewVersionBadge" class="demand-new-version-badge" hidden></span>
               <span id="headerStatusBadge" class="status running">执行中</span>
               <span class="demand-title-number">（<span id="headerDemandNo">XQ202610280031</span>）</span>
             </div>
@@ -75,6 +74,8 @@
             <button class="btn danger" id="rejectPendingBtn" type="button" hidden>拒绝</button>
             <button class="btn primary" id="receivePendingBtn" type="button" hidden>接收</button>
             <button class="btn primary" id="startCustomerOrderBtn" type="button" hidden>发起客户订单</button>
+            <button class="btn" id="pauseDemandBtn" type="button" hidden>暂停</button>
+            <button class="btn outline-primary" id="resumeDemandBtn" type="button" hidden>恢复暂停</button>
             <button class="btn" id="historyBtn" type="button" aria-haspopup="dialog" aria-controls="historyDrawer" hidden>查看历史版本</button>
             <button class="btn" id="viewCustomerOrdersBtn" type="button" aria-haspopup="dialog" hidden>查看客户订单</button>
           </div>
@@ -113,21 +114,23 @@
 
             <section class="demand-section" id="createDemandFormSection" aria-labelledby="createFormTitle">
               <div class="demand-section-head">
-                <h2 class="demand-section-title" id="createFormTitle"><svg><use href="#p-demand"/></svg>客户需求信息</h2>
+                <h2 class="demand-section-title" id="createFormTitle"><svg><use href="#p-demand"/></svg>租船订舱单信息</h2>
               </div>
               <div class="demand-section-body">
                 <div class="demand-form-grid demand-customer-info-grid">
                   <div class="demand-form-field field"><label for="createCustomer">客户<span class="required">*</span></label><select id="createCustomer" name="customer" required><option value="">请选择客户</option><option>昌富利（厦门）有限公司</option></select><div class="ui-field-message"></div></div>
+                  <div class="demand-form-field field"><label for="createOurCompany">我方公司</label><select id="createOurCompany" name="ourCompany"><option value="">请选择我方公司</option></select><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createCustomerType">客户类型<span class="required">*</span></label><select id="createCustomerType" name="customerType" required><option value="">请选择客户类型</option><option>内部客户</option><option>外部客户</option><option>同行客户</option></select><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createCustomerBusinessUnit">客户所属经营单位</label><select id="createCustomerBusinessUnit" name="customerBusinessUnit"><option value="">请选择客户所属经营单位</option><option>厦门物资</option><option>供应链物流科技</option><option>物流公司</option><option>林产品事业部</option><option>煤炭事业三部</option><option>粮源公司</option><option>铝业公司</option><option>浆纸集团</option></select><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createContact">客户联系人<span class="required">*</span></label><input id="createContact" name="contact" type="text" required><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createPhone">客户联系人电话</label><input id="createPhone" name="phone" type="text"><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createContactEmail">客户联系人邮箱</label><input id="createContactEmail" name="contactEmail" type="email"><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createDemandScene">客户需求场景</label><select id="createDemandScene" name="demandScene"><option value="">请选择客户需求场景</option><option>昌富利租船订舱</option></select><div class="ui-field-message"></div></div>
-                  <div class="demand-form-field field"><label for="createBusinessDate">首次创建日期<span class="required">*</span></label><input id="createBusinessDate" name="businessDate" type="date" required><div class="ui-field-message"></div></div>
-                  <div class="demand-form-field field"><label for="createTradeTerms">贸易类型</label><select id="createTradeTerms" name="tradeTerms"><option>FOB</option><option>CIF</option></select><div class="ui-field-message"></div></div>
-                  <div class="demand-field"><div class="demand-field-label">来源系统</div><div class="demand-readonly-value" id="createSourceSystemValue"></div></div>
+                  <div class="demand-form-field field"><label for="createBusinessDate">业务日期<span class="required">*</span></label><input id="createBusinessDate" name="businessDate" type="date" required><div class="ui-field-message"></div></div>
+                  <div class="demand-form-field field"><label for="createTradeTerms">贸易类型</label><select id="createTradeTerms" name="tradeTerms"><option value="">请选择</option><option>FOB</option><option>CIF</option></select><div class="ui-field-message"></div></div>
+                  <div class="demand-field"><div class="demand-field-label">来源类型</div><div class="demand-readonly-value" id="createSourceTypeValue"></div></div>
                   <div class="demand-field"><div class="demand-field-label">来源单号</div><div class="demand-readonly-value" id="createSourceNumberValue"></div></div>
+                  <div class="demand-field"><div class="demand-field-label">是否暂停</div><div class="demand-readonly-value" id="createPausedValue">否</div></div>
                   <div class="demand-form-field full-row field"><label for="createServiceRequirement">客户备注</label><textarea id="createServiceRequirement" name="serviceRequirement" rows="3" placeholder="请输入客户备注"></textarea><div class="ui-field-message"></div></div>
                 </div>
               </div>
@@ -231,10 +234,44 @@
               </div>
             </section>
 
+            <section class="demand-section" aria-labelledby="createContractAgreementTitle">
+              <div class="demand-section-head"><h2 class="demand-section-title" id="createContractAgreementTitle"><svg><use href="#p-contract"/></svg>合同约定</h2></div>
+              <div class="demand-section-body">
+                <div class="demand-form-grid">
+                  <div class="demand-form-field field">
+                    <label for="createContractSignMethod">签约方式</label>
+                    <select id="createContractSignMethod" name="contractSignMethod"><option value="">请选择</option><option>E建签签约</option><option>线下签约</option><option>无需签署</option></select>
+                  </div>
+                  <div class="demand-form-field field">
+                    <label for="createContractBodyType">合同正文类型</label>
+                    <select id="createContractBodyType" name="contractBodyType"><option value="">请选择</option><option>系统自动生成</option><option>手动上传合同</option></select>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="demand-section" aria-labelledby="createInsuranceTitle">
+              <div class="demand-section-head"><h2 class="demand-section-title" id="createInsuranceTitle"><svg><use href="#p-contract"/></svg>保险约定</h2></div>
+              <div class="demand-section-body">
+                <div class="demand-form-grid">
+                  <div class="demand-form-field field">
+                    <label for="createInsuranceExempt">是否免保险</label>
+                    <select id="createInsuranceExempt" name="insuranceExempt"><option value="">请选择</option><option>是</option><option>否</option></select>
+                  </div>
+                  <div class="demand-form-field field">
+                    <label for="createPolicyholder">投保方</label>
+                    <input id="createPolicyholder" name="policyholder" type="text" placeholder="请输入投保方">
+                  </div>
+                  <div class="demand-form-field field">
+                    <label for="createDeductible">是否免赔</label>
+                    <select id="createDeductible" name="deductible"><option value="">请选择</option><option>是</option><option>否</option></select>
+                  </div>
+                </div>
+              </div>
+            </section>
           </form>
 
           <section class="demand-section" id="staticDemandInfoSection" aria-labelledby="basicInfoTitle">
-            <div class="demand-section-head"><h2 class="demand-section-title" id="basicInfoTitle"><svg><use href="#p-demand"/></svg>客户需求信息</h2></div>
+            <div class="demand-section-head"><h2 class="demand-section-title" id="basicInfoTitle"><svg><use href="#p-demand"/></svg>租船订舱单信息</h2></div>
             <div class="demand-section-body">
               <div class="demand-readonly-grid demand-customer-info-grid">
                 <div class="demand-field"><div class="demand-field-label">客户</div><div class="demand-readonly-value is-strong" id="staticCustomerValue"></div></div>
@@ -245,10 +282,11 @@
                 <div class="demand-field"><div class="demand-field-label">客户联系人电话</div><div class="demand-readonly-value" id="staticPhoneValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">客户联系人邮箱</div><div class="demand-readonly-value" id="staticContactEmailValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">客户需求场景</div><div class="demand-readonly-value" id="staticDemandSceneValue"></div></div>
-                <div class="demand-field"><div class="demand-field-label">首次创建日期</div><div class="demand-readonly-value" id="staticBusinessDateValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">业务日期</div><div class="demand-readonly-value" id="staticBusinessDateValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">贸易类型</div><div class="demand-readonly-value" id="staticTradeTypeValue"></div></div>
-                <div class="demand-field"><div class="demand-field-label">来源系统</div><div class="demand-readonly-value is-strong" id="sourceSystemValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">来源类型</div><div class="demand-readonly-value" id="sourceTypeValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">来源单号</div><div class="demand-readonly-value is-strong" id="sourceNumberValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">是否暂停</div><div class="demand-readonly-value" id="pausedValue"></div></div>
                 <div class="demand-field full-row"><div class="demand-field-label">客户备注</div><div class="demand-readonly-value is-multiline" id="serviceRequirementValue"></div></div>
               </div>
             </div>
@@ -321,7 +359,6 @@
             <div class="demand-section-head"><h2 class="demand-section-title" id="contractAgreementTitle"><svg><use href="#p-contract"/></svg>合同约定</h2></div>
             <div class="demand-section-body">
               <div class="demand-readonly-grid">
-                <div class="demand-field"><div class="demand-field-label">合同范本来源</div><div class="demand-readonly-value" id="staticContractTemplateSourceValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">签约方式</div><div class="demand-readonly-value" id="staticContractSignMethodValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">合同正文类型</div><div class="demand-readonly-value" id="staticContractBodyTypeValue"></div></div>
               </div>
@@ -365,6 +402,7 @@
   </div>
 
   <dialog class="demand-dialog" id="actionDialog" aria-labelledby="actionDialogTitle"></dialog>
+  <dialog class="demand-dialog demand-order-products-dialog" id="orderProductDialog" aria-labelledby="orderProductDialogTitle"></dialog>
   <dialog class="demand-dialog demand-version-drawer" id="historyDrawer" aria-labelledby="historyDrawerTitle">
     <div class="demand-logistics-drawer-shell">
       <div class="demand-dialog-head">
@@ -393,10 +431,10 @@
   <div class="demand-toast" id="demandToast" role="status" aria-live="polite"></div>
   <script src="../assets/ui-state.js"></script>
   <script src="../assets/component-system.js"></script>
-  <script src="../assets/customer-demand-common.js?v=20261202a"></script>
-  <script src="../assets/customer-demand-data.js?v=20261202a"></script>
-  <script src="../assets/external-actions.js"></script>
-  <script src="../assets/customer-demand-detail-v3.js?v=20261202b"></script>
+  <script src="../assets/customer-demand-common.js?v=20261210b"></script>
+  <script src="../assets/customer-demand-data.js?v=20261211a"></script>
+  <script src="../assets/external-actions.js?v=20261209a"></script>
+  <script src="../assets/customer-demand-detail-v3.js?v=20261211a"></script>
 </body>
 </html>
 

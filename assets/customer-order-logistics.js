@@ -50,6 +50,10 @@
 
   function openDemand(order, notify, { arrangement = false, useCurrentValues = false } = {}) {
     if (!canCreate()) return window.PrototypeAccess.deny(arrangement ? '发起物流安排' : '创建物流需求');
+    if (window.CustomerOrderVersions?.locked(order.no)) {
+      notify('客户订单存在进行中的修改单，无法' + (arrangement ? '发起物流安排' : '填写物流需求') + '。', 'error');
+      return false;
+    }
     const availability = getAvailability(order);
     if (!(arrangement ? availability.arrange : availability.fill)) return false;
     const data = window.PrototypeData;
@@ -85,5 +89,54 @@
     return openDemand(order, notify, { ...options, arrangement: true });
   }
 
-  window.CustomerOrderLogistics = { getAvailability, transportRoutesFor, fillDemand, startArrangement };
+  function delegationsFor(no) {
+    const order = window.CustomerOrderVersions.info(no).active;
+    if (!order) return [];
+    const drafts = window.PrototypeData.listLogisticsDrafts()
+      .filter((entry) => entry.order.no === no && entry.arrangement);
+    if (!drafts.length && Number(order.generatedLogisticsDemandQuantity) > 0) {
+      return [{ no: 'WT-' + no, order, sample: true }];
+    }
+    return drafts;
+  }
+
+  function viewDelegations(no) {
+    let backdrop = document.getElementById('orderDelegationDrawer');
+    if (!backdrop) {
+      document.body.insertAdjacentHTML('beforeend', '<div class="merge-drawer-backdrop" id="orderDelegationDrawer" hidden>' +
+        '<aside class="merge-drawer order-history-drawer" role="dialog" aria-modal="true" aria-labelledby="orderDelegationTitle">' +
+        '<header class="merge-drawer-head"><h2 class="merge-drawer-title" id="orderDelegationTitle">物流委托列表</h2>' +
+        '<button class="merge-drawer-close" type="button" aria-label="关闭物流委托列表">×</button></header>' +
+        '<div class="merge-drawer-body"></div></aside></div>');
+      backdrop = document.getElementById('orderDelegationDrawer');
+      backdrop.addEventListener('click', (event) => {
+        if (event.target === backdrop || event.target.closest('.merge-drawer-close')) backdrop.hidden = true;
+      });
+      backdrop.addEventListener('keydown', (event) => { if (event.key === 'Escape') backdrop.hidden = true; });
+    }
+    const body = backdrop.querySelector('.merge-drawer-body');
+    body.replaceChildren();
+    const delegations = delegationsFor(no);
+    if (!delegations.length) body.textContent = '当前订单暂无物流委托。';
+    for (const entry of delegations) {
+      const item = document.createElement('details');
+      const title = document.createElement('summary');
+      const routes = transportRoutesFor(entry.order);
+      title.textContent = entry.no + ' · 运输委托 · ' + routes.length + ' 个任务';
+      item.append(title);
+      routes.forEach((route) => {
+        const info = document.createElement('p');
+        info.textContent = '服务要求 ' + route.no + ' · ' + route.from + ' → ' + route.to;
+        item.append(info);
+      });
+      body.append(item);
+    }
+    backdrop.hidden = false;
+    backdrop.querySelector('button').focus();
+  }
+
+  window.CustomerOrderLogistics = {
+    getAvailability, transportRoutesFor, fillDemand, startArrangement,
+    hasDelegations: (no) => delegationsFor(no).length > 0, viewDelegations
+  };
 })();

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>服务要求方案 · 股份控制塔</title>
+  <link rel="stylesheet" href="../assets/design-system.css">
+  <style>
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--ui-bg, #f2f4f7); color:var(--ui-text); font:12px/1.5 var(--ui-font); }
+    main { padding:16px; }
+    h1, h2, h3, p { margin:0; }
+    h1 { font-size:16px; }
+    h2 { font-size:14px; }
+    h3 { font-size:13px; }
+    .standalone { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .embedded .standalone { display:none; }
+    .panel { border:1px solid var(--ui-line); border-radius:8px; background:var(--ui-surface); }
+    .panel + .panel { margin-top:12px; }
+    .panel-head { padding:12px 16px; border-bottom:1px solid var(--ui-line); }
+    .panel-body { padding:16px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; min-width:740px; border-collapse:collapse; text-align:left; }
+    :is(th, td) { padding:10px 12px; border-bottom:1px solid var(--ui-line-soft); }
+    th { background:var(--ui-surface-muted); color:var(--ui-text-secondary); white-space:nowrap; }
+    tbody tr:last-child td { border-bottom:0; }
+    tbody tr:has([aria-pressed="true"]) { background:var(--ui-primary-soft); }
+    a, .link { color:var(--ui-primary); text-decoration:none; }
+    .link { padding:0; border:0; background:none; cursor:pointer; font:inherit; }
+    a:hover, .link:hover { text-decoration:underline; }
+    :is(button, a, .table-wrap):focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+    .empty { padding:20px 16px; color:var(--ui-muted); }
+    dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px 16px; margin:0; }
+    dt { color:var(--ui-muted); }
+    dd { margin:3px 0 0; overflow-wrap:anywhere; }
+    .plan-section { margin-top:16px; }
+    .plan-section h3 { margin-bottom:8px; }
+    .requirements { display:grid; gap:8px; margin:0; padding-left:18px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="standalone"><h1>股份控制塔 · 服务要求方案</h1><a href="../index.html#customer-order-list">查看客户订单列表</a></header>
+    <section class="panel" aria-labelledby="plansTitle">
+      <header class="panel-head"><h2 id="plansTitle">方案列表</h2></header>
+      <p class="empty" id="plansEmpty" hidden>暂无服务要求方案。可在客户订单的「内部自动触发动作」中点击「同步生成服务要求方案」。</p>
+      <div class="table-wrap" id="planTable" tabindex="0" aria-label="服务要求方案列表" hidden>
+        <table>
+          <thead><tr><th scope="col">方案编号</th><th scope="col">来源客户订单</th><th scope="col">客户</th><th scope="col">安排状态</th><th scope="col">服务范围</th><th scope="col">同步时间</th></tr></thead>
+          <tbody id="planRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" id="planDetail" aria-labelledby="planTitle" hidden>
+      <header class="panel-head"><h2 id="planTitle"></h2></header>
+      <div class="panel-body" id="planContent"></div>
+    </section>
+  </main>
+  <script src="../assets/prototype-data.js?v=20261208b"></script>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.search);
+      if (params.get('embed') === '1' || window.self !== window.top) document.body.classList.add('embedded');
+      const rows = document.getElementById('planRows');
+      const detail = document.getElementById('planDetail');
+      const content = document.getElementById('planContent');
+      const formatTime = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+      const localTime = (time) => time ? formatTime.format(new Date(time)) : '—';
+      const quantity = (value, unit) => value == null ? '—' : [value, unit].filter((part) => part != null && part !== '').join(' ');
+      const listElement = (tag, value) => Object.assign(document.createElement(tag), { textContent: value || '—' });
+      let selectedOrder = params.get('order');
+
+      function renderPlan(plan) {
+        detail.hidden = !plan;
+        if (!plan) return;
+        document.getElementById('planTitle').textContent = plan.no;
+        const fields = [
+          ['来源客户订单', plan.orderNo], ['订单版本', 'V' + plan.orderVersion], ['来源单号', plan.sourceNo],
+          ['客户', plan.customer], ['订单状态', plan.orderStatus], ['安排状态', plan.arrangementStatus],
+          ['服务范围', plan.serviceScope.join('、')], ['订单数量', quantity(plan.total, plan.unit)],
+          ['已安排数量', quantity(plan.arranged, plan.unit)]
+        ];
+        const summary = document.createElement('dl');
+        for (const [label, value] of fields) {
+          const field = document.createElement('div');
+          field.append(listElement('dt', label), listElement('dd', value));
+          summary.append(field);
+        }
+        content.replaceChildren(summary);
+        const products = plan.products.length ? plan.products : plan.goods ? [{ name: plan.goods, standardQty: plan.total, standardUnit: plan.unit }] : [];
+        appendList('商品明细', products.map((product) =>
+          [product.name, quantity(product.standardQty ?? product.count, product.standardUnit || product.unit), product.cargoDescription].filter(Boolean).join(' · ')
+        ));
+        const productNames = new Map(products.map((item) => [String(item.sourceProductId || item.id), item.name]));
+        const requirements = plan.routes.map((route, index) => {
+          const routeName = (route.originPort || route.origin || '—') + ' → ' + (route.destinationPort || route.destination || '—');
+          const items = (route.items || []).map((item) => productNames.get(String(item.sourceProductId || item.id)) || item.name).filter(Boolean).join('、');
+          const laycan = [route.laycanStart, route.laycanEnd].filter(Boolean).join(' 至 ');
+          return ['运输 ' + (index + 1), route.type, route.shipmentCategory, routeName, items, laycan && 'laycan ' + laycan].filter(Boolean).join(' · ');
+        });
+        if (!requirements.length && (plan.serviceScope.includes('运输') || plan.transportType) && (plan.origin || plan.destination)) {
+          requirements.push([plan.transportType, plan.loadType, (plan.origin || '—') + ' → ' + (plan.destination || '—')].filter(Boolean).join(' · '));
+        }
+        for (const [type, cards] of Object.entries(plan.serviceRequirements)) {
+          if (!Array.isArray(cards)) continue;
+          for (const [index, card] of cards.entries()) {
+            const names = (card.ids || []).map((id) => productNames.get(String(id))).filter(Boolean).join('、');
+            requirements.push([type + ' ' + (index + 1), names, card.note].filter(Boolean).join(' · '));
+          }
+        }
+        appendList('服务要求', requirements);
+      }
+
+      function appendList(title, values) {
+        if (!values.length) return;
+        const section = document.createElement('section');
+        section.className = 'plan-section';
+        const list = document.createElement('ul');
+        list.className = 'requirements';
+        list.append(...values.map((value) => listElement('li', value)));
+        section.append(listElement('h3', title), list);
+        content.append(section);
+      }
+
+      function render() {
+        const plans = window.PrototypeData.listServiceRequirementPlans();
+        const selected = plans.find((plan) => plan.orderNo === selectedOrder);
+        document.getElementById('plansEmpty').hidden = Boolean(plans.length);
+        document.getElementById('planTable').hidden = !plans.length;
+        rows.replaceChildren();
+        for (const plan of plans) {
+          const row = rows.insertRow();
+          const button = listElement('button', plan.no);
+          button.type = 'button';
+          button.className = 'link';
+          button.setAttribute('aria-pressed', String(plan === selected));
+          button.addEventListener('click', () => {
+            selectedOrder = plan.orderNo;
+            for (const item of rows.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item === button));
+            renderPlan(plan);
+          });
+          row.insertCell().append(button);
+          const orderLink = listElement('a', plan.orderNo);
+          const url = new URL('customer-order-detail-prototype.html', location.href);
+          url.searchParams.set('no', plan.orderNo);
+          orderLink.href = url.href;
+          orderLink.target = '_blank';
+          orderLink.rel = 'noopener';
+          row.insertCell().append(orderLink);
+          for (const value of [plan.customer, plan.arrangementStatus, plan.serviceScope.join('、'), localTime(plan.syncedAt)]) {
+            row.insertCell().textContent = value || '—';
+          }
+        }
+        renderPlan(selected);
+      }
+      render();
+      window.addEventListener('storage', render);
+      window.addEventListener('pageshow', (event) => { if (event.persisted) render(); });
+    })();
+  </script>
+</body>
+</html>

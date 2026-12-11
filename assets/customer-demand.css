@@ -1121,6 +1121,42 @@ body.demand-prototype {
   width: min(760px, calc(100vw - 32px));
 }
 
+.demand-order-products-dialog {
+  width: min(880px, calc(100vw - 32px));
+}
+
+.demand-order-product-table {
+  min-width: 600px;
+}
+
+.demand-order-product-select {
+  width: 44px;
+  text-align: center;
+}
+
+.demand-order-product-select input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+
+.demand-order-product-count {
+  margin-right: auto;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.demand-dialog.demand-order-products-dialog .demand-data-table.demand-order-product-table {
+  min-width: 680px;
+  table-layout: fixed;
+}
+
+.demand-dialog.demand-order-products-dialog .demand-order-product-table .demand-order-product-select {
+  width: 44px;
+}
+
 .demand-product-description-editor {
   display: grid;
   gap: 8px;
@@ -3870,7 +3906,7 @@ html.demand-embedded .demand-content {
 }
 
 .demand-related-orders-table {
-  min-width: 1040px;
+  min-width: 480px;
 }
 
 .demand-related-contract,
@@ -4250,10 +4286,6 @@ html.demand-embedded .demand-content {
   white-space: nowrap;
 }
 
-/* Customer order tracking-ledger fields in the related-orders drawer. */
-.demand-related-orders-table {
-  min-width: 2200px;
-}
 .demand-related-orders-table thead th {
   white-space: nowrap;
 }

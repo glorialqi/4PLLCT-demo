@@ -2,6 +2,12 @@
   "use strict";
 
   const pages = {
+    "service-requirement-plans": {
+      domain: "股份控制塔",
+      title: "服务要求方案",
+      description: "查看从客户订单同步的服务要求方案",
+      file: "pages/service-requirement-plan-prototype.html"
+    },
     "customer-demand-list": {
       domain: "4PL控制塔",
       title: "租船订舱单列表",
@@ -19,6 +25,12 @@
       title: "客户订单列表",
       description: "客户订单查询、客户委托单号与物流安排入口",
       file: "pages/customer-order-list-prototype.html"
+    },
+    "customer-order-tracking": {
+      domain: "4PL控制塔",
+      title: "客户订单跟踪台账",
+      description: "跟踪客户订单生效版本、履约、安排及合同状态",
+      file: "pages/customer-order-list-prototype.html?view=tracking"
     },
     "customer-order-detail": {
       domain: "4PL控制塔",
@@ -43,6 +55,7 @@
   const defaultPage = "customer-demand-list";
   const navItems = Array.from(document.querySelectorAll("[data-page]"));
   const frames = Array.from(document.querySelectorAll(".page-frame[data-page]"));
+  const demandDetailFrame = frames.find((frame) => frame.dataset.page === "customer-demand-detail");
   const pageDomain = document.getElementById("pageDomain");
   const pageTitle = document.getElementById("pageTitle");
   const logisticsListBreadcrumb = document.getElementById("logisticsListBreadcrumb");
@@ -50,17 +63,14 @@
   const openStandalone = document.getElementById("openStandalone");
   const refreshPage = document.getElementById("refreshPage");
   const loadingLayer = document.getElementById("loadingLayer");
-  const externalActionsToggle = document.getElementById("externalActionsToggle");
-  const externalActionsPanel = document.getElementById("externalActionsPanel");
   const externalActions = window.ExternalActions;
+  const actionMenus = [];
   const appShell = document.querySelector(".app-shell");
   const sidebarToggle = document.getElementById("sidebarToggle");
   const sidebarStorageKey = "ct-sidebar-collapsed";
   const loadedPages = new Set();
   let activePage = null;
   let loadingTimer = null;
-  let externalActionsRequestId = 0;
-  let externalActionsDocumentId;
 
   function pageFromHash() {
     const key = decodeURIComponent(window.location.hash.replace(/^#/, ""));
@@ -83,21 +93,24 @@
     return frames.find((frame) => frame.dataset.page === activePage);
   }
 
-  function setExternalActionsOpen(open) {
-    if (!externalActionsPanel) return;
-    externalActionsPanel.hidden = !open;
-    externalActionsToggle.setAttribute("aria-expanded", String(open));
-    if (open) requestExternalActions();
+  function demandDraftUrl() {
+    if (!demandDetailFrame) return null;
+    const url = new URL(demandDetailFrame.src);
+    return url.searchParams.get("mode") === "new" ? url : null;
   }
 
-  function requestExternalActions() {
-    if (!externalActionsPanel || externalActionsPanel.hidden) return;
-    externalActionsDocumentId = undefined;
-    renderExternalActions(null);
-    activeFrame()?.contentWindow.postMessage({
-      type: "ct-external-actions-request",
-      requestId: ++externalActionsRequestId
-    }, externalActions.targetOrigin);
+  function loadDemandDraft(no) {
+    if (!demandDetailFrame || demandDraftUrl()?.searchParams.get("no") === no) return;
+    const url = new URL(pages["customer-demand-detail"].file, window.location.href);
+    url.search = new URLSearchParams({
+      no, from: "customer-demand-list-prototype.html", mode: "new", status: "created", embed: "1"
+    });
+    loadedPages.delete("customer-demand-detail");
+    demandDetailFrame.src = url.href;
+  }
+
+  function requestActionMenus() {
+    actionMenus.forEach((menu) => menu.request());
   }
 
   function setSidebarCollapsed(collapsed, persist) {
@@ -151,6 +164,11 @@
     pageTitle.textContent = config.title;
     pageDescription.textContent = config.description;
     openStandalone.href = config.file;
+    const draftUrl = demandDraftUrl();
+    if (key === "customer-demand-detail" && draftUrl) {
+      draftUrl.searchParams.delete("embed");
+      openStandalone.href = draftUrl.href;
+    }
     const logisticsDraftOpen = Boolean(logisticsUrl && logisticsUrl.searchParams.get("mode") === "create");
     pageTitle.hidden = logisticsDraftOpen;
     logisticsListBreadcrumb.hidden = !logisticsDraftOpen;
@@ -171,22 +189,34 @@
       }
     }
 
-    if ((key === "customer-order-list" || key === "customer-demand-list" || key === "logistics-demand" || key === "logistics-demand-bill-fee" || key === "logistics-demand-multiroute-list") && previousPage && previousPage !== key) {
+    const returningToDemandList = key === "customer-demand-list" && previousPage === "customer-demand-detail" && draftUrl;
+    if ((key === "customer-order-list" || key === "customer-order-tracking" || key === "customer-demand-list" || key === "logistics-demand" || key === "logistics-demand-bill-fee" || key === "logistics-demand-multiroute-list") && previousPage && previousPage !== key && !returningToDemandList) {
       const frame = frames.find((item) => item.dataset.page === key);
       if (frame) {
         loadedPages.delete(key);
         showLoading();
-        frame.src = pages[key].file + "?embed=1&reset=" + Date.now();
+        const url = new URL(config.file, window.location.href);
+        url.searchParams.set("embed", "1");
+        url.searchParams.set("reset", Date.now());
+        frame.src = url.href;
       }
     }
 
     if (!loadedPages.has(key)) showLoading();
     else hideLoading();
-    requestExternalActions();
+    requestActionMenus();
 
     if (updateHash && window.location.hash !== "#" + key) {
-      window.history.pushState(null, "", "#" + key);
+      const demandDraftNo = key === "customer-demand-detail" && draftUrl?.searchParams.get("no");
+      window.history.pushState(demandDraftNo ? { demandDraftNo } : null, "", "#" + key);
     }
+  }
+
+  function activatePageFromHistory() {
+    const key = pageFromHash();
+    const no = window.history.state?.demandDraftNo;
+    if (key === "customer-demand-detail" && no) loadDemandDraft(no);
+    activatePage(key, false);
   }
 
   navItems.forEach((item) => {
@@ -207,7 +237,7 @@
       loadedPages.add(frame.dataset.page);
       if (frame.dataset.page === activePage) {
         hideLoading();
-        requestExternalActions();
+        requestActionMenus();
       }
     });
     frame.addEventListener("error", () => {
@@ -219,49 +249,102 @@
     const frame = frames.find((item) => item.dataset.page === activePage);
     if (!frame) return;
     showLoading();
-    if (activePage === "logistics-demand-list") {
+    if (activePage === "logistics-demand-list" || (activePage === "customer-demand-detail" && demandDraftUrl())) {
       const url = new URL(frame.src);
       url.searchParams.set("refresh", Date.now());
       frame.src = url.href;
     } else {
-      frame.src = pages[activePage].file + "?embed=1&refresh=" + Date.now();
+      const url = new URL(pages[activePage].file, window.location.href);
+    url.searchParams.set("embed", "1");
+    url.searchParams.set("refresh", Date.now());
+    frame.src = url.href;
     }
   });
 
-  let renderExternalActions;
-  if (externalActions && externalActionsPanel) {
-    renderExternalActions = externalActions.createMenu(externalActionsPanel, Object.keys(externalActions.groups), (key) => {
+  function bindActionMenu(channel, groupKeys, emptyText) {
+    const toggle = document.getElementById(channel + "ActionsToggle");
+    const panel = document.getElementById(channel + "ActionsPanel");
+    let requestId = 0;
+    let response;
+
+    const render = externalActions.createMenu(panel, groupKeys, (key) => {
       const frame = activeFrame();
-      if (!frame || !externalActionsDocumentId) return;
-      setExternalActionsOpen(false);
+      if (!frame || !response) return;
+      const { documentId, context } = response;
+      setOpen(false);
       frame.contentWindow.focus();
       frame.contentWindow.postMessage({
-        type: "ct-external-action-run",
-        documentId: externalActionsDocumentId,
+        type: "ct-" + channel + "-action-run",
+        documentId,
+        orderNo: context.no,
         key
       }, externalActions.targetOrigin);
-    });
-    externalActionsToggle.addEventListener("click", () => setExternalActionsOpen(externalActionsPanel.hidden));
+    }, emptyText);
+
+    function request() {
+      if (panel.hidden) return;
+      response = undefined;
+      render(null);
+      activeFrame()?.contentWindow.postMessage({
+        type: "ct-" + channel + "-actions-request",
+        requestId: ++requestId
+      }, externalActions.targetOrigin);
+    }
+
+    function setOpen(open) {
+      panel.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) request();
+    }
+
+    toggle.addEventListener("click", () => setOpen(panel.hidden));
     document.addEventListener("click", (event) => {
-      if (!externalActionsToggle.contains(event.target) && !externalActionsPanel.contains(event.target)) setExternalActionsOpen(false);
+      if (!toggle.contains(event.target) && !panel.contains(event.target)) setOpen(false);
     });
+    function dismiss() {
+      setOpen(false);
+      toggle.focus();
+    }
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || externalActionsPanel.hidden) return;
-      setExternalActionsOpen(false);
-      externalActionsToggle.focus();
+      if (event.key === "Escape" && !panel.hidden) dismiss();
     });
+    window.addEventListener("message", (event) => {
+      if (panel.hidden || event.source !== activeFrame()?.contentWindow || !externalActions.sameOrigin(event)) return;
+      if (channel === "internal" && event.data?.type === "ct-internal-actions-dismiss") {
+        dismiss();
+        return;
+      }
+      if (event.data?.type === "ct-" + channel + "-actions-changed") request();
+      if (event.data?.type !== "ct-" + channel + "-actions-state" || event.data.requestId !== requestId
+        || !Array.isArray(event.data.context?.available)) return;
+      response = event.data;
+      render(response.context);
+    });
+    actionMenus.push({ request });
   }
 
-  window.addEventListener("hashchange", () => activatePage(pageFromHash(), false));
-  window.addEventListener("popstate", () => activatePage(pageFromHash(), false));
+  if (externalActions) {
+    bindActionMenu("external", ["demand", "order"]);
+    bindActionMenu("internal", ["internal-order"], "请打开客户订单详情，或在列表中勾选一张订单");
+  }
+
+  window.addEventListener("hashchange", activatePageFromHistory);
+  window.addEventListener("popstate", activatePageFromHistory);
   window.addEventListener("message", (event) => {
     if (!event.data) return;
-    if (event.data.type === "ct-external-actions-state") {
-      if (!renderExternalActions || externalActionsPanel.hidden || event.data.requestId !== externalActionsRequestId
-        || event.source !== activeFrame()?.contentWindow || !externalActions.sameOrigin(event)
-        || !Array.isArray(event.data.context?.available)) return;
-      externalActionsDocumentId = event.data.documentId;
-      renderExternalActions(event.data.context);
+    const sameDemandOrigin = event.origin === window.location.origin
+      || (window.location.protocol === "file:" && (event.origin === "null" || event.origin === "file://"));
+    if (event.data.type === "ct-open-demand-draft" && activePage === "customer-demand-list"
+      && event.source === activeFrame()?.contentWindow && sameDemandOrigin
+      && demandDetailFrame && typeof event.data.no === "string") {
+      loadDemandDraft(event.data.no);
+      activatePage("customer-demand-detail", true);
+      event.ports[0]?.postMessage(true);
+      return;
+    }
+    if (event.data.type === "ct-return-from-demand-draft" && activePage === "customer-demand-detail"
+      && event.source === demandDetailFrame?.contentWindow && sameDemandOrigin && demandDraftUrl()) {
+      activatePage("customer-demand-list", true);
       return;
     }
     if (event.data.type === "ct-page-ready") {
@@ -293,7 +376,7 @@
           frame.setAttribute("aria-hidden", active ? "false" : "true");
         });
         activePage = event.data.page;
-        requestExternalActions();
+        requestActionMenus();
       }
       navItems.forEach((item) => {
         const active = item.dataset.page === event.data.page;
@@ -308,7 +391,7 @@
     }
   });
   restoreSidebarState();
-  activatePage(pageFromHash(), false);
+  activatePageFromHistory();
 })();
 
 

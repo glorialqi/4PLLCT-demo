@@ -9,14 +9,21 @@
   const data = window.PrototypeData;
   const logisticsDemandNo = params.get('logisticsDemandNo');
   const demandOrder = logisticsDemandNo && data?.listLogisticsDrafts().find(({ no, order }) => no === logisticsDemandNo && order.no === orderNo)?.order;
-  const sourceRecord = orderNo && (demandOrder || data?.resolveCustomerOrder(orderNo));
+  const versions = window.CustomerOrderVersions;
+  const versionInfo = orderNo ? versions.info(orderNo) : {};
+  const requested = params.get('version');
+  const historical = params.get('history') === '1';
+  const editingVersion = params.get('maintenance') === '1' && versionInfo.pending?.orderVersion === requested;
+  const sourceRecord = orderNo && (historical
+    ? [versionInfo.active, ...(versionInfo.history || [])].find((entry) => entry?.orderVersion === requested)
+    : editingVersion ? versionInfo.pending : (demandOrder || versionInfo.active));
   if (!sourceRecord) {
     renderActualFees();
     bindCostProfitTabs();
     return;
   }
   const statusOverride = params.get('status');
-  const record = { ...sourceRecord, status: statusOverride || sourceRecord.status };
+  const record = { ...sourceRecord, status: (historical || editingVersion ? null : statusOverride) || sourceRecord.status };
 
   const scope = document.getElementById('orderDetailForm');
   if (!scope) return;
@@ -36,6 +43,9 @@
     if (control.tagName === 'SELECT') {
       const option = Array.from(control.options).find((item) => item.value === String(value) || item.textContent.trim() === String(value));
       if (option) control.value = option.value;
+      else if (control.hasAttribute('data-order-extra-field')) {
+        control.add(new Option(String(value), String(value), false, true));
+      }
     } else {
       control.value = String(value);
     }
@@ -107,25 +117,63 @@
     };
   }
 
-  function normalizeContractStatusForOrder(orderStatus, value) {
-    const contractStatuses = ['未创建', '未生成', '创建', '待审', '待签约', '签约中', '已生效'];
-    const normalized = contractStatuses.includes(value) ? value : '';
-    return normalized || '未创建';
+  const viewableContractStatuses = new Set(['创建', '待审', '待签约', '签约中', '已生效']);
+  const contract = { ...fallbackContract(), ...(record.contract || {}) };
+  contract.status = contract.status?.trim() || '未创建';
+  contract.originalAttached ??= contract.status === '已生效';
+  const canViewContractInfo = () => viewableContractStatuses.has(contract.status);
+  const contractTime = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
+  const contractReference = () => [contract.no, contract.version].filter((value) => value && value !== '—').join(' · ');
+  const canStartContract = () => !historical && !editingVersion
+    && ['待履约', '履约中'].includes(record.status)
+    && ['待安排', '部分安排', '已安排'].includes(data.customerOrderDisplayStatus(record))
+    && ['', '未生成', '未创建'].includes(contract.status);
+
+  function contractActions() {
+    const actions = [];
+    if (canStartContract()) actions.push('generateCrmContractBtn');
+    if (record.status === '已取消' || contract.approvals?.void?.status === '审批中') return actions;
+    if (contract.status === '待签约') actions.push('initiateSignBtn');
+    if (contract.status === '签约中') {
+      actions.push('withdrawSignBtn');
+      if (contract.signMethod === '线下签约') actions.push('downloadContractAttachmentsBtn', 'reclaimOriginalBtn');
+    }
+    return actions;
   }
 
-  const contract = { ...fallbackContract(), ...(record.contract || {}) };
-  contract.status = normalizeContractStatusForOrder(record.status, contract.status);
-  contract.originalAttached = contract.status === '已生效';
+  function approvalEntry(kind, status, content, previous) {
+    const time = contractTime();
+    return {
+      no: previous?.no || (kind === 'void' ? 'CRM-V-' : 'CRM-A-') + record.no,
+      status, content: previous?.content || content,
+      history: [{ time, status, actor: document.body.dataset.currentUser || '李琪' }, ...(previous?.history || [])]
+    };
+  }
+
+  function saveContract(next, orderStatus) {
+    if (!navigator.onLine || window.PrototypeRuntime?.consumeFailure('orderContract') === 'timeout') {
+      contract.sync = { result: '失败', reason: '合同同步失败，请重试。', time: contractTime() };
+      if (!document.getElementById('contractDialog').hidden) renderContractInfo();
+      return false;
+    }
+    const stored = { ...next, sync: { result: '成功', time: contractTime() } };
+    if (!versions.updateContract(record.no, record.orderVersion, stored, orderStatus)) return false;
+    Object.assign(contract, stored);
+    record.contract = { ...contract };
+    if (orderStatus) record.status = orderStatus;
+    renderContract();
+    return true;
+  }
 
   function syncNewVersionIndicator() {
-    const { hasNewVersion, newVersion } = window.CustomerOrderNewVersion.getVersionInfo(record);
+    const pending = !historical && !editingVersion && versions.comparison(record.no)?.pending;
     const badge = document.getElementById('orderNewVersionBadge');
     const button = document.getElementById('viewNewVersionBtn');
     if (badge) {
-      badge.hidden = !hasNewVersion;
-      badge.textContent = hasNewVersion ? '存在新版本 ' + newVersion : '';
+      badge.hidden = !pending;
+      badge.textContent = pending ? '存在新版本 V' + pending.orderVersion : '';
     }
-    if (button) button.hidden = !hasNewVersion;
+    if (button) button.hidden = !pending;
   }
 
   function actualFeeAmount(value) {
@@ -274,11 +322,35 @@
   function setContractStatus(value) {
     contract.status = value;
     contract.originalAttached = value === '已生效';
-    document.querySelectorAll('[data-contract-field="status"], [data-contract-preview="status"]').forEach((node) => {
-      if ('value' in node) node.value = value;
-      else node.textContent = value;
-    });
+    if (!canViewContractInfo()) closeContractDialog();
+    else if (!document.getElementById('contractDialog').hidden) renderContractInfo();
     syncStatusActions();
+  }
+
+  function updateContractFlow(next, successMessage) {
+    if (!saveContract({ ...contract, ...next })) {
+      notify('error', '合同同步失败，请重试。');
+      return false;
+    }
+    if (!document.getElementById('contractDialog').hidden) renderContractInfo();
+    syncStatusActions();
+    notify('success', successMessage);
+    return true;
+  }
+
+  function approveContract() {
+    if (historical || editingVersion || !versions.canApprove() || contract.status !== '待审' || record.status === '已取消') return;
+    const automaticReclaim = contract.signMethod === '线下签约' && contract.bodyType === 'manual_upload' && contract.reclaim === 'y';
+    const approvals = { ...contract.approvals, issue: approvalEntry('issue', '已通过', '客户订单发起 CRM 合同', contract.approvals?.issue) };
+    if (automaticReclaim) {
+      updateContractFlow({
+        approvals, status: '已生效', signingStatus: '已签署', customerSigning: '已签署',
+        originalAttached: true, reclaimStatus: '已回收'
+      }, 'CRM 合同审批已通过，已自动完成正本回收。');
+    } else {
+      updateContractFlow({ approvals, status: '待签约', signingStatus: '待签署', customerSigning: '待签署' },
+        'CRM 合同审批已通过，等待签署。');
+    }
   }
 
   function renderContract() {
@@ -292,12 +364,6 @@
         field.textContent = value;
       }
       field.title = value;
-    });
-    document.querySelectorAll('[data-contract-preview]').forEach((node) => {
-      const key = node.dataset.contractPreview;
-      if (key === 'no') node.textContent = `${contract.no || '—'} · ${contract.version || '—'}`;
-      else if (key === 'status' && contract.status === '') node.textContent = '';
-      else node.textContent = contract[key] || '—';
     });
   }
 
@@ -344,21 +410,20 @@
     syncStatusActions();
   }
 
-  function setConfirmationStatus(nextStatus) {
-    const normalized = ['', '未确认', '已确认'].includes(nextStatus) ? nextStatus : '';
-    record.orderConfirmationStatus = normalized;
+  function renderConfirmationStatus(status) {
+    record.orderConfirmationStatus = status;
     const field = document.querySelector('[data-order-confirmation-status-field]');
     if (field) {
-      field.textContent = normalized;
-      field.setAttribute('aria-label', normalized ? '客户确认状态：' + normalized : '客户确认状态');
-      field.dataset.status = normalized;
+      const label = `客户协同状态：${status}`;
+      field.textContent = label;
+      field.setAttribute('aria-label', label);
+      field.dataset.status = status;
     }
-    syncStatusActions();
   }
 
-  function submitOrderForConfirmation() {
-    setOrderStatus('待履约');
-    setConfirmationStatus('未确认');
+  function setConfirmationStatus(nextStatus) {
+    renderConfirmationStatus(data.customerOrderConfirmationStatus({ status: record.status, orderConfirmationStatus: nextStatus }));
+    syncStatusActions();
   }
 
   function confirmCustomerOrder() {
@@ -369,7 +434,7 @@
       return;
     }
     if (!['', '未确认'].includes(record.orderConfirmationStatus || '')) {
-      notify('error', '当前客户确认状态不允许确认，请刷新页面');
+      notify('error', '当前客户协同状态不允许确认，请刷新页面');
       return;
     }
     const referenceCheck = window.OrderRoutes?.validateSubmitReferences?.();
@@ -377,29 +442,35 @@
       notify('error', referenceCheck.message || '商品引用校验未通过，请先处理下游单据。');
       return;
     }
-    setConfirmationStatus('已确认');
+    const digits = String(record.no || '').replace(/\D/g, '') || Date.now().toString();
+    const linked = canViewContractInfo();
+    const signedContract = {
+      ...contract, ...(!linked ? window.readOrderContractSettings() : {}),
+      no: linked ? contract.no : 'CRM-' + digits, version: linked ? contract.version : 'V1.0',
+      status: '已生效', originalAttached: true, reclaim: 'y',
+      signingStatus: '已签署', customerSigning: '已签署', reclaimStatus: '已回收',
+      sync: { result: '成功', time: contractTime() }
+    };
+    if (historical || editingVersion || !versions.confirm(record, signedContract)) {
+      notify('error', '客户确认结果保存失败，请刷新页面后重试。');
+      return;
+    }
     const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
     const confirmUser = controlByLabel('确认人');
     const confirmTime = controlByLabel('确认时间');
     const operator = document.body.dataset.currentUser || '李琪';
     if (confirmUser) confirmUser.value = operator;
     if (confirmTime) confirmTime.value = now;
-    const digits = String(record.no || '').replace(/\D/g, '') || Date.now().toString();
-    contract.no = 'CRM-' + digits;
-    contract.version = 'V1.0';
-    contract.bodyType = document.getElementById('contractBodyType')?.value || 'manual_upload';
-    contract.signMethod = document.getElementById('contractSignMethod')?.value === 'offline' ? '线下签约' : 'E建签签约';
-    contract.status = '已生效';
-    contract.originalAttached = true;
-    contract.reclaim = 'y';
+    Object.assign(contract, signedContract);
     const reclaimControl = document.getElementById('contractReclaim');
     if (reclaimControl) reclaimControl.value = 'y';
     record.contract = contract;
+    setConfirmationStatus('已确认');
     renderContract();
+    window.syncContractFieldRules();
     syncStatusActions();
     const generateContractButton = document.getElementById('generateCrmContractBtn');
     if (generateContractButton) generateContractButton.hidden = true;
-    if (window.PrototypeData?.rememberSelectedOrder) window.PrototypeData.rememberSelectedOrder(record);
     notify('success', '客户订单已确认；CRM 合同已自动生成并完成正本回收，合同状态已生效。');
   }
   function completeCustomerOrder() {
@@ -408,19 +479,17 @@
       notify('error', '当前客户订单状态不允许完结，请刷新页面');
       return;
     }
-    if (record.orderConfirmationStatus !== '已确认') {
-      notify('error', '请确认订单后再完结');
-      return;
-    }
-    record.statusBeforeCompletion = record.status;
+    if (versions.locked(record.no)) return notify('error', '当前客户订单存在进行中的修改单，无法完结订单。');
+    if (!versions.setStatus(record.no, '已完结')) return notify('error', '完结失败，请重试。');
     setOrderStatus('已完结');
     notify('success', '客户订单已完结；CRM 合同状态不受影响。');
   }
 
   function cancelOrderCompletion() {
-    setOrderStatus(record.statusBeforeCompletion || '履约中');
-    delete record.statusBeforeCompletion;
-    notify('success', '已取消完结，客户订单恢复为履约状态。');
+    const status = versions.fulfillmentStatus(record);
+    if (!versions.setStatus(record.no, status)) return notify('error', '取消完结失败，请重试。');
+    setOrderStatus(status);
+    notify('success', '已取消完结，客户订单恢复为「' + data.customerOrderDisplayStatus(record) + '」。');
   }
 
   function notify(kind, message) {
@@ -436,11 +505,325 @@
   }
 
   let contractDialogReturnFocus = null;
+
+  function contractFileStore(mode, operation) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('ct-customer-order-contract-files', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('attachments');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const database = request.result;
+        const transaction = database.transaction('attachments', mode);
+        const action = operation(transaction.objectStore('attachments'));
+        transaction.oncomplete = () => { database.close(); resolve(action.result); };
+        transaction.onabort = () => { database.close(); reject(transaction.error); };
+      };
+    });
+  }
+
+  async function attachmentUrl(attachment) {
+    if (attachment.previewText) {
+      return URL.createObjectURL(new Blob([attachment.previewText], { type: 'text/plain;charset=utf-8' }));
+    }
+    if (attachment.fileId) {
+      const file = await contractFileStore('readonly', (store) => store.get(attachment.fileId));
+      return file ? URL.createObjectURL(file) : '';
+    }
+    if (!attachment.url || !URL.canParse(attachment.url, location.href)) return '';
+    const url = new URL(attachment.url, location.href);
+    return ['http:', 'https:', 'file:', 'blob:'].includes(url.protocol) ? url.href : '';
+  }
+
+  function storedZip(files) {
+    const encoder = new TextEncoder();
+    const content = [];
+    const directory = [];
+    let offset = 0;
+    let directorySize = 0;
+    files.forEach(({ name, bytes }) => {
+      const filename = encoder.encode(name.replace(/[\\/]/g, '_'));
+      let checksum = -1;
+      for (const byte of bytes) {
+        checksum ^= byte;
+        for (let bit = 0; bit < 8; bit += 1) checksum = (checksum >>> 1) ^ (0xedb88320 & -(checksum & 1));
+      }
+      const header = new DataView(new ArrayBuffer(30));
+      header.setUint32(0, 0x04034b50, true);
+      header.setUint16(4, 20, true);
+      header.setUint16(6, 0x0800, true);
+      header.setUint16(12, 0x0021, true);
+      header.setUint32(14, ~checksum, true);
+      header.setUint32(18, bytes.length, true);
+      header.setUint32(22, bytes.length, true);
+      header.setUint16(26, filename.length, true);
+      const entry = new DataView(new ArrayBuffer(46));
+      entry.setUint32(0, 0x02014b50, true);
+      entry.setUint16(4, 20, true);
+      new Uint8Array(entry.buffer).set(new Uint8Array(header.buffer, 4, 26), 6);
+      entry.setUint32(42, offset, true);
+      content.push(header.buffer, filename, bytes);
+      directory.push(entry.buffer, filename);
+      offset += header.byteLength + filename.length + bytes.length;
+      directorySize += entry.byteLength + filename.length;
+    });
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, directorySize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...content, ...directory, end.buffer], { type: 'application/zip' });
+  }
+
+  function downloadAttachment(url, name) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    if (url.startsWith('blob:')) window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  async function downloadContractAttachments() {
+    if (!guardEditPermission() || !contractActions().includes('downloadContractAttachmentsBtn')) return;
+    const attachments = contract.attachments || [];
+    if (!attachments.length) return notify('info', '当前合同版本暂无可下载附件。');
+    const urls = [];
+    try {
+      for (const attachment of attachments) {
+        const url = await attachmentUrl(attachment);
+        if (!url) throw new Error('Missing attachment');
+        urls.push(url);
+      }
+      if (attachments.length === 1) return downloadAttachment(urls[0], attachments[0].name);
+      const files = await Promise.all(urls.map(async (url, index) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Attachment request failed');
+        return { name: attachments[index].name, bytes: new Uint8Array(await response.arrayBuffer()) };
+      }));
+      const name = [contract.no, contract.version, '合同附件'].filter(Boolean).join('-') + '.zip';
+      downloadAttachment(URL.createObjectURL(storedZip(files)), name);
+    } catch (_error) {
+      notify('error', '合同附件下载失败，请重试。');
+    } finally {
+      if (attachments.length > 1) urls.filter((url) => url.startsWith('blob:')).forEach((url) => URL.revokeObjectURL(url));
+    }
+  }
+
+  async function previewContractAttachment(attachment) {
+    const preview = window.open('', '_blank');
+    if (!preview) {
+      notify('error', '浏览器拦截了新标签页，请允许弹窗后重试。');
+      return;
+    }
+    preview.opener = null;
+    const previewDocument = preview.document;
+    previewDocument.title = attachment.name;
+    const heading = previewDocument.createElement('h1');
+    heading.textContent = attachment.name;
+    const message = previewDocument.createElement('p');
+    message.textContent = '正在打开附件预览…';
+    previewDocument.body.append(heading, message);
+    try {
+      const source = await attachmentUrl(attachment);
+      if (!source) {
+        message.textContent = '该附件在本机不可用。';
+        return;
+      }
+      if (/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(attachment.name)) {
+        preview.location.replace(source);
+        if (source.startsWith('blob:')) window.setTimeout(() => URL.revokeObjectURL(source), 30000);
+        return;
+      }
+      message.textContent = '请下载后使用对应应用查看此附件。';
+      const download = previewDocument.createElement('a');
+      download.href = source;
+      download.download = attachment.name;
+      download.textContent = '下载附件';
+      previewDocument.body.append(download);
+      if (source.startsWith('blob:')) preview.addEventListener('pagehide', () => URL.revokeObjectURL(source), { once: true });
+    } catch (_error) {
+      message.textContent = '读取合同附件失败。';
+    }
+  }
+
+  async function downloadSingleContractAttachment(attachment) {
+    try {
+      const source = await attachmentUrl(attachment);
+      if (!source) return notify('error', '该附件在本机不可用。');
+      downloadAttachment(source, attachment.name);
+    } catch (_error) {
+      notify('error', '读取合同附件失败。');
+    }
+  }
+
+  function renderContractAttachments() {
+    const list = document.getElementById('contractInfoAttachments');
+    const attachments = (Array.isArray(contract.attachments) ? contract.attachments : []).filter((attachment) => attachment?.name);
+    if (!attachments.length && contract.originalAttached) {
+      attachments.push({
+        name: '合同正本（原型示例）.txt',
+        previewText: ['合同正本（原型示例）', '客户订单号：' + record.no, 'CRM合同号：' + (contract.no || '—'),
+          '合同版本：' + (contract.version || '—')].join('\r\n')
+      });
+    }
+    const rows = attachments.map((attachment) => {
+      const item = document.createElement('li');
+      const file = document.createElement('span');
+      file.className = 'contract-file-name';
+      const name = document.createElement('span');
+      name.textContent = attachment.name;
+      file.append(name);
+      if (attachment.size) {
+        const size = document.createElement('span');
+        size.className = 'contract-file-size';
+        size.textContent = attachment.size;
+        file.append(size);
+      }
+      const actions = document.createElement('span');
+      actions.className = 'contract-file-actions';
+      const available = attachment.fileId || attachment.url || attachment.previewText;
+      [
+        ['下载', downloadSingleContractAttachment],
+        ['预览', previewContractAttachment]
+      ].forEach(([label, run]) => {
+        const button = document.createElement('button');
+        button.className = 'detail-btn';
+        button.type = 'button';
+        button.textContent = label;
+        button.setAttribute('aria-label', label + ' ' + attachment.name);
+        button.disabled = !available;
+        if (!available) button.title = '附件源文件不可用';
+        button.addEventListener('click', () => run(attachment));
+        actions.append(button);
+      });
+      item.append(file, actions);
+      return item;
+    });
+    list.replaceChildren(...rows);
+    list.hidden = rows.length === 0;
+    document.getElementById('contractInfoAttachmentsEmpty').hidden = !list.hidden;
+  }
+
+  function renderContractInfo() {
+    document.getElementById('contractInfoOrderNo').textContent = record.no;
+    document.getElementById('contractInfoNo').textContent = contract.no || '—';
+    document.getElementById('contractInfoVersion').textContent = contract.version || '—';
+    document.getElementById('contractInfoStatus').textContent = contract.status;
+    window.renderOrderContractSettings(document.getElementById('contractInfoSettings'));
+    const signingStatus = { 待签约: '待签署', 签约中: '签署中', 已生效: '已签署' }[contract.status] || '未开始';
+    document.getElementById('contractInfoSigningStatus').textContent = contract.signingStatus || signingStatus;
+    document.getElementById('contractInfoCustomerSigning').textContent = contract.customerSigning || signingStatus;
+    document.getElementById('contractInfoReclaimStatus').textContent = contract.reclaimStatus || (contract.originalAttached ? '已回收' : '—');
+    document.getElementById('contractInfoSyncResult').textContent = contract.sync?.result || '暂无同步记录';
+    document.getElementById('contractInfoSyncError').textContent = contract.sync?.reason || '—';
+    document.getElementById('contractInfoSyncTime').textContent = contract.sync?.time || '—';
+    renderApproval('issue', contract.approvals?.issue);
+    renderApproval('void', contract.approvals?.void);
+    renderContractAttachments();
+  }
+
+  function renderApproval(kind, approval) {
+    const panel = document.getElementById(kind === 'issue' ? 'contractIssueApproval' : 'contractVoidApproval');
+    panel.dataset.approvalNumber = approval?.no || '—';
+    if (!panel.hidden) document.getElementById('contractApprovalNumber').textContent = panel.dataset.approvalNumber;
+    const issueStatus = { 创建: '未提交', 待审: '审批中' }[contract.status] || '已通过';
+    const columns = [
+      ['审批人', 'actor'], ['授权人', 'authorizer'], ['代审人', 'proxy'],
+      ['审批', 'decision'], ['审批意见', 'opinion'], ['补充意见', 'notes']
+    ];
+    const entries = (approval?.history || []).slice().sort((one, other) => String(other.time || '').localeCompare(one.time || ''));
+    const decisions = { 已通过: '同意', 已驳回: '驳回', 审批中: '待审批' };
+    const rows = approval?.records || entries.filter(({ status }) => Object.hasOwn(decisions, status)).map((entry) => ({
+      ...entry, decision: entry.decision || decisions[entry.status]
+    }));
+    const wrap = document.createElement('div');
+    wrap.className = 'contract-approval-table-wrap';
+    wrap.tabIndex = 0;
+    const table = document.createElement('table');
+    table.className = 'contract-approval-table';
+    table.setAttribute('aria-label', kind === 'issue' ? '发起合同审批明细' : '合同作废审批明细');
+    const header = table.createTHead().insertRow();
+    columns.forEach(([label]) => {
+      const cell = document.createElement('th');
+      cell.scope = 'col';
+      cell.textContent = label;
+      header.append(cell);
+    });
+    const body = table.createTBody();
+    rows.forEach((data) => {
+      const row = body.insertRow();
+      columns.forEach(([, key]) => { row.insertCell().textContent = data[key] || '—'; });
+    });
+    if (!rows.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = columns.length;
+      cell.className = 'contract-approval-empty';
+      cell.textContent = '暂无审批明细';
+    }
+    wrap.append(table);
+
+    const detail = document.createElement('div');
+    detail.className = 'contract-approval-detail';
+    const content = document.createElement('div');
+    const contentTitle = document.createElement('h4');
+    contentTitle.textContent = '审批内容';
+    const fields = document.createElement('dl');
+    fields.className = 'contract-approval-content';
+    [
+      ['来源单据号', record.no], ['审批类型', kind === 'issue' ? '发起合同' : '合同作废'],
+      ['审批进度', approval?.status || (kind === 'issue' ? issueStatus : '未发起')],
+      ['CRM合同号', contract.no || '—'], ['合同版本', contract.version || '—'],
+      ['说明', approval?.content || (kind === 'issue' ? '客户订单发起 CRM 合同' : '—')]
+    ].forEach(([label, text]) => {
+      const field = document.createElement('div');
+      const title = document.createElement('dt');
+      const value = document.createElement('dd');
+      title.textContent = label;
+      value.textContent = text;
+      field.append(title, value);
+      fields.append(field);
+    });
+    content.append(contentTitle, fields);
+    const historyPane = document.createElement('div');
+    const history = document.createElement('ul');
+    history.className = 'contract-approval-log';
+    history.setAttribute('aria-label', '历史审批情况（时间倒序）');
+    entries.forEach(({ time, status, actor, proxy, opinion, notes }) => {
+      const entry = document.createElement('li');
+      entry.textContent = [actor, status, time, proxy && proxy + '代审', opinion, notes].filter(Boolean).join(' · ');
+      history.append(entry);
+    });
+    const title = document.createElement('h4');
+    title.textContent = '历史审批情况';
+    title.className = 'contract-approval-history-title';
+    const empty = document.createElement('p');
+    empty.className = 'contract-files-empty';
+    empty.textContent = '暂无历史审批记录';
+    historyPane.append(title, entries.length ? history : empty);
+    detail.append(content, historyPane);
+    panel.replaceChildren(wrap, detail);
+  }
+
+  function selectApprovalTab(tab) {
+    document.querySelectorAll('#contractDialog [role="tab"]').forEach((candidate) => {
+      const selected = candidate === tab;
+      candidate.setAttribute('aria-selected', String(selected));
+      candidate.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(candidate.getAttribute('aria-controls'));
+      panel.hidden = !selected;
+      if (selected) document.getElementById('contractApprovalNumber').textContent = panel.dataset.approvalNumber || '—';
+    });
+  }
+
   function openContractDialog() {
     const dialog = document.getElementById('contractDialog');
-    if (!dialog) return;
-    contractDialogReturnFocus = document.activeElement;
-    renderContract();
+    if (!canViewContractInfo() || !dialog.hidden) return;
+    contractDialogReturnFocus = document.getElementById('detailMoreToggle');
+    selectApprovalTab(document.getElementById('contractIssueTab'));
+    renderContractInfo();
     dialog.hidden = false;
     document.body.classList.add('contract-modal-open');
     window.setTimeout(() => document.getElementById('contractDialogClose')?.focus(), 0);
@@ -455,123 +838,170 @@
   }
 
   let generateContractDialogReturnFocus = null;
-
-  function setGenerateSelectValue(id, value) {
-    const node = document.getElementById(id);
-    if (!node) return;
-    const normalized = String(value || '');
-    if (Array.from(node.options || []).some((option) => option.value === normalized)) node.value = normalized;
-  }
+  let generatingContract = false;
+  const generateForm = document.getElementById('generateContractForm');
+  const generateFields = generateForm.elements;
+  const manualSource = (record.creationType || record.sourceType) === '手动创建';
+  const signMethods = { elb: 'E建签签约', offline: '线下签约' };
+  const demoContactPhones = { 鲤鱼旗: '13800000000', 梁露: '0592-259-2236' };
+  const courtOptions = {
+    法院: ['厦门市思明区人民法院', '厦门市中级人民法院'],
+    商事仲裁: ['厦门仲裁委员会', '中国海事仲裁委员会']
+  };
 
   function applyGenerateContractRules() {
-    const dialog = document.getElementById('generateContractDialog');
-    if (!dialog) return;
-    const create = document.getElementById('generateContractCreateFlag')?.value || 'y';
-    const bodyType = document.getElementById('generateContractBodyTypeInput')?.value || 'system_auto_generate';
-    const signMethod = document.getElementById('generateContractSignMethodInput')?.value || 'elb';
-    const reclaim = document.getElementById('generateContractReclaimInput')?.value || 'y';
+    const creating = generateFields.createContract.value === 'y';
+    const offline = generateFields.signMethod.value === 'offline';
+    const manual = generateFields.bodyType.value === 'manual_upload';
     const dependent = document.getElementById('generateContractDependent');
-    if (dependent) dependent.hidden = create !== 'y';
+    dependent.hidden = !creating;
     const rules = {
-      create: create === 'y',
-      offline: create === 'y' && signMethod === 'offline',
-      bodyUpload: create === 'y' && bodyType === 'manual_upload' && !(signMethod === 'offline' && reclaim === 'y'),
-      offlineReclaim: create === 'y' && bodyType === 'manual_upload' && signMethod === 'offline' && reclaim === 'y',
-      elb: create === 'y' && signMethod === 'elb'
+      creating, offline, offlineManual: offline && manual, manual,
+      elb: generateFields.signMethod.value === 'elb',
+      court: Object.hasOwn(courtOptions, generateFields.jurisdiction.value)
     };
-    dialog.querySelectorAll('[data-generate-when]').forEach((node) => {
-      const rule = rules[node.dataset.generateWhen];
-      if (rule !== undefined) node.hidden = !rule;
+    generateForm.querySelectorAll('[data-generate-when]').forEach((node) => {
+      node.hidden = !creating || !rules[node.dataset.generateWhen];
     });
-    const hint = document.getElementById('generateContractHint');
-    if (hint) hint.textContent = create === 'y'
-      ? '以上信息由客户订单合同信息区自动带出，可返回订单修改后重新生成。'
-      : '选择“否”时不生成 CRM 合同，关闭弹窗后可继续保留当前客户订单状态。';
+    generateForm.querySelectorAll('input, select').forEach((control) => {
+      const inherited = !manualSource && ['createContract', 'bodyType', 'signMethod'].includes(control.name);
+      control.disabled = inherited || Boolean(control.closest('[hidden]')?.closest('form'));
+      if (control.disabled) window.UIState.clearFieldState(control);
+    });
+    generateFields.signDateTop.required = offline && manual;
+    document.getElementById('generateContractSignDateRequired').hidden = !generateFields.signDateTop.required;
+    document.getElementById('generateContractFileLabel').textContent = offline ? '合同正本附件上传' : '合同附件上传';
+    document.getElementById('generateContractCourtOptions').replaceChildren(
+      ...(courtOptions[generateFields.jurisdiction.value] || []).map((name) => new Option(name))
+    );
   }
 
   function syncGenerateContractPreview() {
-    const selectedText = (id) => {
-      const node = document.getElementById(id);
-      return node?.selectedOptions?.[0]?.textContent?.trim() || node?.value || '—';
-    };
-    const setText = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value || '—'; };
-    const setValue = (id, value) => { const node = document.getElementById(id); if (node) node.value = value || ''; };
-    setGenerateSelectValue('generateContractCreateFlag', document.getElementById('contractCreateFlag')?.value || 'y');
-    setGenerateSelectValue('generateContractBodyTypeInput', document.getElementById('contractBodyType')?.value || 'system_auto_generate');
-    setGenerateSelectValue('generateContractSignMethodInput', document.getElementById('contractSignMethod')?.value || 'elb');
-    setGenerateSelectValue('generateContractReclaimInput', document.getElementById('contractReclaim')?.value || 'y');
-    setText('generateContractOrderNo', record.no || '—');
-    setText('generateContractPrincipalName', contract.principalName);
-    setText('generateContractCounterpartyName', document.getElementById('counterpartyName')?.value || '—');
-    setValue('generateOurCompany', document.getElementById('contractOurCompany')?.value || '—');
-    setValue('generateOurSeal', selectedText('contractSupplierSealName'));
-    setValue('generateOurSigner', selectedText('contractOurSigner'));
-    setValue('generateCustomerCompany', record.customer || '—');
-    applyGenerateContractRules();
+    generateForm.reset();
+    window.UIState.clearFormAlert(generateForm);
+    generateForm.querySelectorAll('[aria-invalid="true"]').forEach(window.UIState.clearFieldState);
+    const source = { ...window.readOrderContractSettings(), ...record.contract };
+    generateFields.createContract.value = manualSource ? 'n' : source.createContract || 'y';
+    generateFields.bodyType.value = manualSource ? 'manual_upload' : source.bodyType || 'system_auto_generate';
+    generateFields.signMethod.value = manualSource ? 'offline' : Object.keys(signMethods).find((key) => signMethods[key] === source.signMethod) || '';
+    generateFields.reclaim.value = 'y';
+    generateFields.signDateTop.value = source.signDateTop || '';
+    const staff = [...new Set([record.sales, ...Array.from(controlByLabel('业务员')?.options || [], (option) => option.value)].filter(Boolean))];
+    document.getElementById('generateContractContactOptions').replaceChildren(...staff.map((name) => new Option(name)));
+    generateFields.ourSigner.replaceChildren(new Option('请选择', ''), ...staff.map((name) => new Option(name)));
+    generateFields.principalName.value = record.sales || '';
+    generateFields.principalPhone.value = demoContactPhones[record.sales] || record.contract?.principalPhone || '';
+    generateFields.principalAddress.value = record.contract?.principalAddress || '';
+    generateFields.principalEmail.value = record.contract?.principalEmail || '';
+    generateFields.ourCompany.value = record.ourCompany || controlByLabel('我方公司')?.value || '';
+    document.getElementById('generateContractOrderNo').textContent = record.no;
   }
 
   function openGenerateContractDialog() {
     const dialog = document.getElementById('generateContractDialog');
-    if (!dialog) return;
+    if (!canStartContract() || !guardEditPermission()) return;
     generateContractDialogReturnFocus = document.activeElement;
     syncGenerateContractPreview();
     dialog.hidden = false;
+    applyGenerateContractRules();
     document.body.classList.add('contract-modal-open');
     window.setTimeout(() => document.getElementById('generateContractDialogClose')?.focus(), 0);
   }
 
   function closeGenerateContractDialog() {
     const dialog = document.getElementById('generateContractDialog');
-    if (!dialog || dialog.hidden) return;
+    if (generatingContract || dialog.hidden) return;
     dialog.hidden = true;
     document.body.classList.remove('contract-modal-open');
     if (generateContractDialogReturnFocus && typeof generateContractDialogReturnFocus.focus === 'function') generateContractDialogReturnFocus.focus();
   }
 
-  function generateCrmContract() {
-    if (!guardEditPermission()) return;
-    const createFlag = document.getElementById('generateContractCreateFlag')?.value || 'y';
-    if (createFlag === 'n') {
+  async function generateCrmContract(event) {
+    event.preventDefault();
+    if (generatingContract || !canStartContract() || !guardEditPermission()) return;
+    window.UIState.clearFormAlert(generateForm);
+    if (generateFields.createContract.value === 'n') {
       closeGenerateContractDialog();
       notify('info', '已选择不生成 CRM 合同，客户订单状态保持不变。');
       return;
     }
-    const bodyType = document.getElementById('generateContractBodyTypeInput')?.value || 'system_auto_generate';
-    const signMethodValue = document.getElementById('generateContractSignMethodInput')?.value || 'elb';
-    const reclaim = document.getElementById('generateContractReclaimInput')?.value || 'y';
-    if (bodyType === 'manual_upload' && signMethodValue === 'offline' && reclaim === 'y') {
-      const signDate = document.getElementById('generateContractSignDate')?.value;
-      if (!signDate) {
-        notify('error', '请填写签约日期');
+    const validation = window.UIState.validateRequired(generateForm);
+    const email = generateFields.principalEmail;
+    if (email.value && (email.validity.typeMismatch || !email.value.split('@')[1]?.includes('.'))) {
+      window.UIState.setFieldState(email, 'invalid', '请输入正确的邮箱！');
+      if (validation.valid) email.focus();
+      return;
+    }
+    if (!validation.valid) return;
+    for (const [field, message] of [
+      [generateFields.principalName, '请选择人员信息中的我方联系人。'],
+      [generateFields.court, '请选择对应的法院或商事仲裁机构。']
+    ]) {
+      if (!field.disabled && !Array.from(field.list.options).some((option) => option.value === field.value)) {
+        window.UIState.setFieldState(field, 'invalid', message);
+        field.focus();
         return;
       }
     }
-    const digits = String(record.no || '').replace(/\D/g, '') || Date.now().toString();
-    contract.no = 'CRM-' + digits;
-    contract.version = 'V1.0';
-    contract.bodyType = bodyType;
-    contract.signMethod = ({ elb: 'E建签签约', offline: '线下签约' })[signMethodValue] || 'E建签签约';
-    contract.status = '待审';
-    contract.originalAttached = false;
-    renderContract();
-    syncStatusActions();
+    const bodyType = generateFields.bodyType.value;
+    const signMethod = signMethods[generateFields.signMethod.value];
+    if (!bodyType || !signMethod) {
+      window.UIState.showFormAlert(generateForm, 'error', '来源单据缺少有效的合同正文类型或签约方式。');
+      return;
+    }
+    const file = generateFields.attachment.disabled ? null : generateFields.attachment.files[0];
+    if (file && (!/\.(docx?|pdf|png|jpe?g|xlsx?)$/i.test(file.name) || file.size > 20 * 1024 * 1024)) {
+      window.UIState.setFieldState(generateFields.attachment, 'invalid', '请选择支持的文件类型，单个文件不得超过 20 MB。');
+      generateFields.attachment.focus();
+      return;
+    }
+    const values = Object.fromEntries(new FormData(generateForm));
+    delete values.attachment;
+    const button = document.getElementById('generateContractDialogConfirm');
+    generatingContract = true;
+    window.UIState.setButtonLoading(button, true, '处理中');
+    let saved = false;
+    let fileId;
+    try {
+      if (file) {
+        fileId = record.no + ':' + Date.now();
+        await contractFileStore('readwrite', (store) => store.put(file, fileId));
+      }
+      saved = saveContract({
+        ...contract, ...values, bodyType, signMethod, createContract: 'y',
+        ourCompany: generateFields.ourCompany.value,
+        no: 'CRM-' + record.no.replace(/^FCO/, ''), version: 'V1.0', status: '待审', originalAttached: false,
+        approvals: { issue: approvalEntry('issue', '审批中', '客户订单发起 CRM 合同') },
+        attachments: file ? [{ fileId, name: file.name, size: Math.max(1, Math.ceil(file.size / 1024)) + ' KB' }] : []
+      });
+    } catch (_error) {
+      saved = false;
+    } finally {
+      generatingContract = false;
+      window.UIState.setButtonLoading(button, false);
+    }
+    if (!saved) {
+      if (fileId) contractFileStore('readwrite', (store) => store.delete(fileId)).catch(() => {});
+      window.UIState.showFormAlert(generateForm, 'error', '发起 CRM 合同失败。表单已保留，请重试。');
+      return;
+    }
+    window.syncContractFieldRules();
     closeGenerateContractDialog();
-    const esignMessage = signMethodValue === 'elb'
-      ? '审批通过后将自动发起 E建签。'
-      : '请继续完成线下签约。';
-    notify('success', 'CRM 合同已生成，状态已更新为“待审”。' + esignMessage);
+    syncStatusActions();
+    notify('success', 'CRM 合同已发起，等待审批。');
   }
 
   function applyRecord() {
-    setTitle('客户订单详情');
+    setTitle(historical ? '客户订单历史版本' : editingVersion ? '客户订单修改单' : '客户订单详情');
+    Object.entries(record.formFields || {}).forEach(([label, value]) => setControl(label, value));
     document.body.dataset.orderNo = record.no;
     document.body.dataset.viewMode = 'detail';
-    setControl('客户订单编号', record.no);
     setControl('业务员', record.sales);
     setControl('部门', record.department);
     setControl('公司', record.company);
     setControl('客户', record.customer);
     setControl('客户结算抬头', record.settlementHeader ?? record.customer);
+    if (!Object.hasOwn(record.formFields || {}, '我方公司')) setControl('我方公司', record.ourCompany);
     setControl('客户类型', record.customerType);
     setControl('内部客户所属经营单位', record.principalOrg);
     setControl('核算组', record.accountingGroup);
@@ -600,18 +1030,7 @@
         pill.dataset.orderStatusPill = '';
       }
     }
-    const confirmationField = document.querySelector('[data-order-confirmation-status-field]');
-    if (confirmationField) {
-      const explicitConfirmation = record.orderConfirmationStatus ?? record.confirmationStatus;
-      const inferredConfirmation = ['履约中', '已完结'].includes(record.status) ? '已确认' : '未确认';
-      const confirmationStatus = statusOverride
-        ? (record.status === '待履约' ? '未确认' : inferredConfirmation)
-        : (explicitConfirmation !== undefined && explicitConfirmation !== null ? explicitConfirmation : inferredConfirmation);
-      record.orderConfirmationStatus = confirmationStatus;
-      confirmationField.textContent = confirmationStatus;
-      confirmationField.setAttribute('aria-label', confirmationStatus ? '客户确认状态：' + confirmationStatus : '客户确认状态');
-      confirmationField.dataset.status = confirmationStatus;
-    }
+    renderConfirmationStatus(data.customerOrderConfirmationStatus(statusOverride && !historical && !editingVersion ? { status: record.status } : record));
     const overviewNumber = document.getElementById('orderOverviewNumber');
     if (overviewNumber) {
       overviewNumber.textContent = record.no ? '(' + record.no + ')' : '';
@@ -622,23 +1041,21 @@
     renderConsignments(record.consignments);
     renderServiceScope(record.serviceScope);
     renderActualFees(record);
-    const versionControl = controlByLabel('版本号');
-    if (versionControl) {
-      let latestVersion = String(record.orderVersion || record.version || '1.0').replace(/^V/i, '');
-      try {
-        const rows = JSON.parse(sessionStorage.getItem('ct:customerOrderVersionHistory:' + record.no) || '[]');
-        if (Array.isArray(rows) && rows.length) latestVersion = String(rows[rows.length - 1].version || '1.0');
-      } catch (error) { /* ignore */ }
-      versionControl.value = latestVersion;
+    setControl('版本号', record.orderVersion || '1.0');
+    setControl('当前版本生效时间', record.effectiveAt || '');
+    setControl('创建人', record.creator);
+    setControl('创建时间', record.createdAt);
+    setControl('修改人', record.modifier || record.creator);
+    setControl('修改时间', record.modifiedAt || record.createdAt);
+    setControl('订单创建类型', record.creationType);
+    setControl('创建来源单号', record.creationSourceNo || '');
+    setControl('来源类型', record.versionSourceType);
+    setControl('来源单号', record.versionSourceNo || '');
+    if (historical || editingVersion) {
+      const number = document.getElementById('orderOverviewNumber');
+      if (number) number.textContent = '(' + record.no + ' V' + record.orderVersion + ')';
     }
     syncNewVersionIndicator();
-    const sourceTypeControl = controlByLabel('订单创建方式');
-    if (sourceTypeControl && record.sourceType) {
-      const recordSource = record.sourceType === '外部系统'
-        ? '外系统接入'
-        : (['手动创建', '客户需求单', '外系统接入'].includes(record.sourceType) ? record.sourceType : '手动创建');
-      sourceTypeControl.value = recordSource;
-    }
     renderContract();
     syncStatusActions();
   }
@@ -683,55 +1100,39 @@
   }
 
   applyRecord();
-  const restoredDraft = !demandOrder && applyDraft(data.readDraft(orderNo));
-  const viewContractBtn = document.getElementById('viewContractBtn');
+  const restoredDraft = !historical && !editingVersion && !demandOrder &&
+    record.orderVersion === '1.0' && ['创建', '驳回'].includes(record.status) && applyDraft(data.readDraft(orderNo));
+  if (record.routeState) {
+    window.__orderVersionRouteState = record.routeState;
+    const input = document.getElementById('orderRoutesData');
+    if (input && !restoredDraft) input.value = JSON.stringify(record.routeState);
+  }
+  const viewContractInfoBtn = document.getElementById('viewContractInfoBtn');
   const initiateSignBtn = document.getElementById('initiateSignBtn');
   const cancelOrderBtn = document.getElementById('cancelOrderBtn');
   const withdrawSignBtn = document.getElementById('withdrawSignBtn');
   const reclaimOriginalBtn = document.getElementById('reclaimOriginalBtn');
-  const withdrawReclaimBtn = document.getElementById('withdrawReclaimBtn');
+  const reclaimDialog = document.getElementById('reclaimContractDialog');
+  const signDialog = document.getElementById('contractSignDialog');
   const generateCrmContractBtn = document.getElementById('generateCrmContractBtn');
   const contractDialog = document.getElementById('contractDialog');
   const generateContractDialog = document.getElementById('generateContractDialog');
 
-  viewContractBtn?.addEventListener('click', () => {
-    const orderStatus = record.status;
-    if (['创建', '驳回'].includes(orderStatus)) {
-      const win = window.open('', '_blank');
-      if (!win) {
-        notify('error', '浏览器拦截了新标签页，请允许弹窗后重试。');
-        return;
-      }
-      const body = '<h2 style="font-family:sans-serif">合同预览（帆软模板）</h2>' +
-        '<p style="font-family:sans-serif;color:#555">客户订单：' + (record.no || '') + '<br>签约方式：' + (contract.signMethod || '—') + '<br>我方：' + (contract.principalName || '—') + '<br>客户：' + (contract.counterpartyName || '—') + '</p>';
-      win.document.write(body);
-      win.document.close();
-      return;
-    }
-    if (contract.originalAttached) {
-      const win = window.open('', '_blank');
-      if (!win) {
-        notify('error', '浏览器拦截了新标签页，请允许弹窗后重试。');
-        return;
-      }
-      win.document.write('<h2 style="font-family:sans-serif">合同正本</h2><p style="font-family:sans-serif;color:#555">' + (record.no || '') + ' 合同正本附件预览</p>');
-      win.document.close();
-      return;
-    }
-    if (['未创建', '未生成'].includes(contract.status)) {
-      notify('error', '当前订单尚未生成 CRM 合同。');
-      return;
-    }
-    notify('error', '无合同附件');
-  });
+  viewContractInfoBtn?.addEventListener('click', openContractDialog);
   document.getElementById('contractDialogClose')?.addEventListener('click', closeContractDialog);
   document.getElementById('contractDialogDone')?.addEventListener('click', closeContractDialog);
   generateCrmContractBtn?.addEventListener('click', openGenerateContractDialog);
   document.getElementById('generateContractDialogClose')?.addEventListener('click', closeGenerateContractDialog);
   document.getElementById('generateContractDialogCancel')?.addEventListener('click', closeGenerateContractDialog);
-  document.getElementById('generateContractDialogConfirm')?.addEventListener('click', generateCrmContract);
-  ['generateContractCreateFlag', 'generateContractBodyTypeInput', 'generateContractSignMethodInput', 'generateContractReclaimInput'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', applyGenerateContractRules);
+  generateForm.addEventListener('submit', generateCrmContract);
+  generateForm.addEventListener('change', (event) => {
+    const field = event.target;
+    if (field.name === 'principalName') generateFields.principalPhone.value = demoContactPhones[field.value] || (field.value === record.sales ? record.contract?.principalPhone || '' : '');
+    if (field.name === 'jurisdiction') generateFields.court.value = '';
+    if (['createContract', 'bodyType', 'signMethod', 'jurisdiction'].includes(field.name)) applyGenerateContractRules();
+  });
+  generateForm.addEventListener('input', ({ target }) => {
+    if (target.getAttribute('aria-invalid') === 'true') window.UIState.clearFieldState(target);
   });
   generateContractDialog?.addEventListener('click', (event) => {
     if (event.target === generateContractDialog) closeGenerateContractDialog();
@@ -739,10 +1140,22 @@
   contractDialog?.addEventListener('click', (event) => {
     if (event.target === contractDialog) closeContractDialog();
   });
-  contractDialog?.addEventListener('keydown', (event) => {
+  contractDialog.querySelectorAll('[role="tab"]').forEach((tab) => {
+    tab.addEventListener('click', () => selectApprovalTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      const first = document.getElementById('contractIssueTab');
+      const last = document.getElementById('contractVoidTab');
+      const next = { Home: first, End: last, ArrowLeft: tab === first ? last : first, ArrowRight: tab === first ? last : first }[event.key];
+      if (!next) return;
+      event.preventDefault();
+      selectApprovalTab(next);
+      next.focus();
+    });
+  });
+  [contractDialog, generateContractDialog].forEach((dialog) => dialog.addEventListener('keydown', (event) => {
     if (event.key !== 'Tab') return;
-    const focusable = Array.from(contractDialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'))
-      .filter((element) => element.offsetParent !== null);
+    const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]'))
+      .filter((element) => element.tabIndex >= 0 && element.offsetParent !== null);
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -753,79 +1166,104 @@
       event.preventDefault();
       first.focus();
     }
-  });
+  }));
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { closeContractDialog(); closeGenerateContractDialog(); }
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!contractDialog.hidden || !generateContractDialog.hidden) {
+      event.preventDefault();
+      closeContractDialog();
+      closeGenerateContractDialog();
+    }
   });
 
   document.getElementById('viewNewVersionBtn')?.addEventListener('click', (event) => {
     window.CustomerOrderNewVersion.open(record, event.currentTarget);
   });
   initiateSignBtn?.addEventListener('click', () => {
-    if (!guardEditPermission()) return;
-    setContractStatus('签约中');
-    notify('success', '已发起签署，合同状态已更新为“签约中”。');
+    if (!guardEditPermission() || !contractActions().includes('initiateSignBtn')) return;
+    if (contract.signMethod === 'E建签签约' && contract.customerSignUrl && URL.canParse(contract.customerSignUrl)) {
+      const url = new URL(contract.customerSignUrl);
+      if (url.protocol === 'https:') {
+        window.open(url.href, '_blank', 'noopener,noreferrer');
+        return;
+      }
+    }
+    const online = contract.signMethod === 'E建签签约';
+    document.getElementById('contractSignTitle').textContent = online ? '客户 E建签签署' : '线下签署';
+    document.getElementById('contractSignSummary').textContent = contractReference();
+    document.getElementById('contractSignInstructions').textContent = online ? '模拟客户从 E建签发起签署。' : '确认该合同已进入线下签署。';
+    signDialog.returnValue = '';
+    signDialog.showModal();
+  });
+  signDialog.addEventListener('close', () => {
+    if (signDialog.returnValue !== 'confirm' || !guardEditPermission() || !contractActions().includes('initiateSignBtn')) return;
+    updateContractFlow({ status: '签约中', signingStatus: '签署中', customerSigning: '签署中' }, '签署已发起，合同进入签约中。');
   });
   cancelOrderBtn?.addEventListener('click', () => {
+    if (!guardEditPermission()) return;
     if (!['待履约', '履约中'].includes(record.status)) {
       notify('error', '当前客户订单状态不允许取消');
       return;
     }
-    if (!window.confirm('取消后客户订单将进入已取消状态，CRM 合同状态不受影响，确定取消吗？')) return;
+    if (versions.locked(record.no)) return notify('error', '当前客户订单存在进行中的修改单，无法取消订单。');
+    const hasContract = canViewContractInfo();
+    if (!window.confirm(hasContract ? '取消订单后将发起合同作废审批。确定取消吗？' : '确定取消该客户订单吗？')) return;
+    const canceled = hasContract
+      ? saveContract({ ...contract, approvals: { ...contract.approvals, void: approvalEntry('void', '审批中', '客户订单取消，发起合同作废') } }, '已取消')
+      : versions.setStatus(record.no, '已取消');
+    if (!canceled) return notify('error', '取消订单失败，请重试。');
     setOrderStatus('已取消');
-    notify('success', '客户订单已取消。');
+    notify('success', hasContract ? '客户订单已取消，合同作废已提交审批。' : '客户订单已取消。');
   });
   withdrawSignBtn?.addEventListener('click', () => {
-    if (!guardEditPermission()) return;
+    if (!guardEditPermission() || !contractActions().includes('withdrawSignBtn')) return;
     if (!window.confirm('撤销签署后合同将回到“待签约”状态，确定撤销吗？')) return;
-    setContractStatus('待签约');
-    notify('success', '已撤销签署，合同状态已回到“待签约”。');
+    updateContractFlow({
+      status: '待签约', signingStatus: '待签署', customerSigning: '待签署', originalAttached: false
+    }, '已撤销签署，合同状态已回到待签约。');
   });
+  document.getElementById('downloadContractAttachmentsBtn').addEventListener('click', downloadContractAttachments);
   reclaimOriginalBtn?.addEventListener('click', () => {
-    if (!guardEditPermission()) return;
-    if (!window.confirm('确认已完成正本回收？合同状态将变更为“已生效”。')) return;
-    setContractStatus('已生效');
-    notify('success', '已完成正本回收，合同状态已更新为“已生效”。');
+    if (!guardEditPermission() || !contractActions().includes('reclaimOriginalBtn')) return;
+    document.getElementById('reclaimContractSummary').textContent = contractReference();
+    reclaimDialog.returnValue = '';
+    reclaimDialog.showModal();
   });
-  withdrawReclaimBtn?.addEventListener('click', () => {
-    if (!guardEditPermission()) return;
-    if (!window.confirm('确认撤回正本回收？合同状态将回到“签约中”。')) return;
-    contract.originalAttached = false;
-    setContractStatus('签约中');
-    notify('success', '已撤回正本回收，合同状态已回到“签约中”。');
+  reclaimDialog.addEventListener('close', () => {
+    if (reclaimDialog.returnValue !== 'confirm' || !guardEditPermission() || !contractActions().includes('reclaimOriginalBtn')) return;
+    updateContractFlow({
+      status: '已生效', signingStatus: '已签署', customerSigning: '已签署', originalAttached: true, reclaimStatus: '已回收'
+    }, '正本已回收，合同状态已更新为已生效。');
   });
 
-  /* 合同信息模块：按《合同签约确认单》字段清单做组合联动
-     1. 系统自动生成 + E建签签约 → 基础信息 + 我司签约设置
-     2. 系统自动生成 + 线下签约 → 基础信息 + 签约日期
-     3. 手动上传 + 线下签约 → 基础信息 + 正本回收 + 签约日期 + 合同正本附件上传
-     4. 手动上传 + E建签签约 → 基础信息 + 合同附件上传 + 我司签约设置
-     是否生成CRM合同=否 → 只保留「是否生成CRM合同」字段 */
   window.OrderDetailPage = {
     no: orderNo,
     record,
+    historical,
+    editingVersion,
     contract,
     draftKey: data.STORAGE.draftPrefix + orderNo,
     isDirty: () => Boolean(dirtyIndicator && !dirtyIndicator.hidden),
     openContractDialog,
     closeContractDialog,
+    canViewContractInfo,
+    contractActions,
+    approveContract,
     setStatus: setOrderStatus,
     setContractStatus,
     renderContract,
     openGenerateContractDialog,
     closeGenerateContractDialog,
     setConfirmationStatus,
-    submitOrder: submitOrderForConfirmation,
     confirmOrder: confirmCustomerOrder,
     completeOrder: completeCustomerOrder,
     cancelComplete: cancelOrderCompletion
   };
 
   bindCostProfitTabs(record);
-  scope.addEventListener('input', saveDraftSoon);
-  scope.addEventListener('change', saveDraftSoon);
-  scope.addEventListener('click', saveDraftSoon);
-  scope.addEventListener('keyup', saveDraftSoon);
+  if (!historical && !editingVersion && ['创建', '驳回'].includes(record.status)) {
+    ['input', 'change', 'click', 'keyup'].forEach((event) => scope.addEventListener(event, saveDraftSoon));
+  }
 
   if (dirtyIndicator) {
     new MutationObserver(() => {
@@ -845,7 +1283,7 @@
   }
 
   window.addEventListener('beforeunload', (event) => {
-    if (!dirtyIndicator || dirtyIndicator.hidden) return;
+    if (window.__leavingOrderVersion || !dirtyIndicator || dirtyIndicator.hidden) return;
     event.preventDefault();
     event.returnValue = '';
   });

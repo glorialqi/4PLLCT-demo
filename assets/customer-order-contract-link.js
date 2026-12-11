@@ -8,17 +8,18 @@
 (function () {
   'use strict';
 
-  const section = document.getElementById('contractSection');
+  const section = document.getElementById('contractSettingsSection');
   if (!section) return;
 
-  const SIGN_METHOD_LABEL = { elb: 'E建签签约', offline: '线下签约', no_sign: '无需签署' };
+  const settingControls = Array.from(section.querySelectorAll('[data-contract-setting]'));
+  const contractControls = [...settingControls, ...section.querySelectorAll('input[data-contract-field]')];
   const setting = (key) => section.querySelector('[data-contract-setting="' + key + '"]');
   const settingValue = (key, fallback) => {
     const node = setting(key);
     return node && node.value ? node.value : fallback;
   };
   const whenNodes = Array.from(section.querySelectorAll('[data-contract-when]'));
-  const creationMethod = document.querySelector('select[aria-label="订单创建方式"]');
+  const creationMethod = document.querySelector('select[aria-label="订单创建类型"]');
   const requiredFields = Array.from(section.querySelectorAll('label .required'), (marker) => ({
     marker,
     control: marker.closest('label').control
@@ -28,19 +29,31 @@
   const uploadButton = uploadBlock.querySelector('.contract-upload-btn');
   const contractRef = () => (window.OrderDetailPage && window.OrderDetailPage.contract) || null;
 
-  const initValue = (key, value) => {
-    const node = setting(key);
-    if (node && value) node.value = value;
-  };
-
   const initialContract = contractRef() || {};
-  const initialMethodKey = Object.keys(SIGN_METHOD_LABEL).find((key) => SIGN_METHOD_LABEL[key] === initialContract.signMethod) || 'elb';
-  const savedFields = window.__versionMaintenanceSnapshot?.fields || window.__restoredOrderDraft?.fields;
-  const initialTemplateSource = savedFields?.['合同范本来源'] ?? initialContract.templateSource ?? initialContract.templateType;
-  initValue('createContract', initialContract.createContract || 'y');
-  initValue('templateSource', ['客户', '非我司范本', 'other_template'].includes(initialTemplateSource) ? '客户' : '我司');
-  initValue('signMethod', initialMethodKey);
-  initValue('bodyType', initialContract.bodyType || 'system_auto_generate');
+  const savedFields = window.__restoredOrderDraft?.fields || {};
+  const recordFields = window.OrderDetailPage?.record.formFields || {};
+  settingControls.forEach((control) => {
+    const key = control.dataset.contractSetting;
+    const label = control.getAttribute('aria-label');
+    const value = savedFields[label] ?? initialContract[key] ?? recordFields[label];
+    if (value == null) {
+      if (key === 'signMethod') control.value = 'elb';
+      return;
+    }
+    if (control.tagName === 'SELECT') {
+      const option = Array.from(control.options).find((item) => item.value === value || item.textContent.trim() === value);
+      if (option) control.value = option.value;
+    } else {
+      control.value = value;
+    }
+  });
+
+  function readContractSettings() {
+    return Object.fromEntries(contractControls.map((control) => {
+      const key = control.dataset.contractSetting || control.dataset.contractField;
+      return [key, key === 'signMethod' ? control.selectedOptions[0]?.textContent.trim() : control.value];
+    }));
+  }
 
   function readContractState() {
     return {
@@ -71,18 +84,82 @@
       const rule = CONTRACT_RULES[node.dataset.contractWhen];
       if (rule) node.hidden = !rule(state);
     });
-    const demandOrder = creationMethod?.value === '客户需求单';
+    const demandOrder = document.documentElement.classList.contains('create-mode') && creationMethod?.value === '客户需求单';
     requiredFields.forEach(({ marker, control }) => {
       const required = demandOrder && !control.closest('[data-contract-when][hidden]');
       control.required = required;
       marker.hidden = !required;
       if (!required && control.getAttribute('aria-invalid') === 'true') window.UIState?.clearFieldState(control);
     });
-    const contract = contractRef();
-    if (contract) {
-      contract.signMethod = SIGN_METHOD_LABEL[state.method];
-      contract.bodyType = state.body;
-      contract.templateSource = settingValue('templateSource', '我司');
+  }
+
+  function renderContractSettings(host) {
+    host.replaceChildren();
+    const agreement = contractRef() || {};
+    const state = readContractState();
+    state.create = agreement.createContract || state.create;
+    state.body = agreement.bodyType || state.body;
+    state.method = Array.from(setting('signMethod').options)
+      .find((option) => option.textContent.trim() === agreement.signMethod)?.value || state.method;
+    state.reclaim = agreement.reclaim || state.reclaim;
+    state.jurisdiction = agreement.jurisdiction || state.jurisdiction;
+    state.manualOffline = state.create === 'y' && state.body === 'manual_upload' && state.method === 'offline';
+    const visible = (element) => {
+      for (let node = element; node && node !== section; node = node.parentElement) {
+        const rule = CONTRACT_RULES[node.dataset.contractWhen];
+        if (rule && !rule(state)) return false;
+      }
+      return true;
+    };
+    section.querySelectorAll('.contract-subblock:not([data-contract-when="upload"])').forEach((block) => {
+      if (!visible(block)) return;
+      const group = document.createElement('section');
+      group.className = 'contract-information-section';
+      const title = block.querySelector('.contract-subblock-head');
+      if (title && visible(title)) {
+        const heading = document.createElement('h3');
+        heading.textContent = title.textContent;
+        group.append(heading);
+      }
+      const fields = document.createElement('dl');
+      fields.className = 'contract-information-grid';
+      block.querySelectorAll('input[aria-label], select[aria-label]').forEach((control) => {
+        if (!visible(control)) return;
+        const field = document.createElement('div');
+        const label = document.createElement('dt');
+        const value = document.createElement('dd');
+        const key = control.dataset.contractSetting || control.dataset.contractField;
+        const savedValue = agreement[key];
+        const option = Array.from(control.options || []).find((item) => item.value === savedValue || item.textContent.trim() === savedValue);
+        label.textContent = control.getAttribute('aria-label');
+        value.textContent = (option?.textContent.trim() || (savedValue ?? control.selectedOptions?.[0]?.textContent.trim() ?? control.value)) || '—';
+        field.append(label, value);
+        fields.append(field);
+      });
+      group.append(fields);
+      host.append(group);
+    });
+    if (state.create === 'y' && agreement.principalName && Object.hasOwn(agreement, 'approvals')) {
+      const group = document.createElement('section');
+      group.className = 'contract-information-section';
+      const heading = document.createElement('h3');
+      heading.textContent = '我方联系信息';
+      const fields = document.createElement('dl');
+      fields.className = 'contract-information-grid';
+      [
+        ['我方联系人', agreement.principalName], ['我方联系方式', agreement.principalPhone],
+        ['我方邮寄地址', agreement.principalAddress], ['我方邮箱', agreement.principalEmail]
+      ].forEach(([label, value]) => {
+        const field = document.createElement('div');
+        const term = document.createElement('dt');
+        const description = document.createElement('dd');
+        term.textContent = label;
+        description.textContent = value || '—';
+        field.append(term, description);
+        fields.append(field);
+      });
+      group.append(heading, fields);
+      host.append(group);
     }
   }
 
@@ -96,4 +173,6 @@
 
   applyContractRules();
   window.syncContractFieldRules = applyContractRules;
+  window.readOrderContractSettings = readContractSettings;
+  window.renderOrderContractSettings = renderContractSettings;
 })();

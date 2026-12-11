@@ -526,13 +526,24 @@ document.addEventListener('click',event=>{
     return;
   }
   const versionButton=event.target.closest('[data-version-maintain]');
+  if (versionButton && sourceOrder && window.CustomerOrderVersions.locked(sourceOrder.no)) {
+    showDemandValidationDialog(['关联客户订单 ' + sourceOrder.no + ' 有进行中的修改单，无法维护物流需求版本。']);
+    return;
+  }
   if(versionButton){const nextVersion=currentDemandVersion+1;const params={no:state.activeRowId,mode:'create',version:nextVersion,source:LOGISTICS_SOURCE_MODE};if(HIDE_ROUTE_SERVICE_MODULES)params.maintenance='1';window.location.href=prototypeUrl(prototypeDetailFile('create'),params);return;}
   const routeButton=event.target.closest('[data-demand-route-remove]');
   if(routeButton){const routeId=routeButton.dataset.demandRouteRemove;const messages=demandDeleteValidationMessages(routeId);if(messages.length)showDemandValidationDialog(messages);else toast('线路已删除');return;}
   const productButton=event.target.closest('[data-demand-product-remove]');
   if(productButton){const routeId=productButton.dataset.demandProductRemove;const messages=demandDeleteValidationMessages(routeId);if(messages.length)showDemandValidationDialog(messages);else{routeGoodsMap[routeId].deleted=true;render();toast('商品已删除');}return;}
   const submitButton=event.target.closest('[data-demand-submit]');
-  if(submitButton){const messages=MULTI_ROUTE_VIEW&&state.page==='create'?demandProductValidationMessages():[];if(messages.length)showDemandValidationDialog(messages);else toast('校验通过，已提交审批');}
+  if (!submitButton) return;
+  if (sourceOrder && window.CustomerOrderVersions.locked(sourceOrder.no)) {
+    showDemandValidationDialog(['关联客户订单 ' + sourceOrder.no + ' 有进行中的修改单，无法提交物流需求。']);
+    return;
+  }
+  const messages = MULTI_ROUTE_VIEW && state.page === 'create' ? demandProductValidationMessages() : [];
+  if (messages.length) return showDemandValidationDialog(messages);
+  toast('校验通过，已提交审批');
 });
 document.addEventListener('input',event=>{const input=event.target.closest('[data-demand-product-qty]');if(!input||!MULTI_ROUTE_VIEW||state.page!=='create')return;const goods=routeGoodsMap[input.dataset.demandProductQty];if(!goods)return;goods.standardQtyValue=Number(input.value||0);goods.standardQty=`${goods.standardQtyValue} ${goods.standardUnit}`;});
 const productPickerOrders=[

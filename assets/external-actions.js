@@ -5,23 +5,28 @@
     demand: {
       title: '租船订舱单',
       actions: {
-        'demand-version': '版本维护（系统直连）',
-        'demand-complete': '完结（系统直连）',
-        'demand-reopen': '取消完结（系统直连）'
+        'demand-version': '版本维护（系统直连）'
       }
     },
     order: {
       title: '客户订单',
       actions: {
         'order-sign': '合同双签',
-        'order-version': '版本维护（系统直连）'
+        'order-version': '版本维护（系统直连）',
+        'order-approve': '审批通过',
+        'order-reject': '审批驳回',
+        'crm-approve': 'CRM 合同审批通过'
       }
+    },
+    'internal-order': {
+      title: '客户订单',
+      actions: { 'order-sync-service-plan': '同步生成服务要求方案' }
     }
   };
   const targetOrigin = location.protocol === 'file:' ? '*' : location.origin;
   const sameOrigin = (event) => event.origin === (targetOrigin === '*' ? 'null' : targetOrigin);
 
-  function createMenu(panel, groupKeys, onAction) {
+  function createMenu(panel, groupKeys, onAction, emptyText = '请先打开对应单据的详情页') {
     const intro = document.createElement('p');
     intro.className = 'external-actions-context';
     intro.setAttribute('aria-live', 'polite');
@@ -51,20 +56,20 @@
     });
     return (context) => {
       const group = context && groups[context.group];
-      intro.textContent = group
+      intro.textContent = context?.hint || (group
         ? [context.no, context.status].filter(Boolean).join(' · ')
-        : '请先打开对应单据的详情页';
+        : emptyText);
       buttons.forEach((button, key) => {
         const belongsToDocument = group && Object.hasOwn(group.actions, key);
         button.disabled = !belongsToDocument || !context.available.includes(key);
         button.title = button.disabled
-          ? (belongsToDocument ? '当前单据状态下不可执行' : '请打开对应单据的详情页')
+          ? (context?.hint || (belongsToDocument ? '当前单据状态下不可执行' : emptyText))
           : '';
       });
     };
   }
 
-  function register({ group, actions, getDocument, toolbar, buttonClass }) {
+  function register({ group, actions, getDocument, toolbar, buttonClass, channel = 'external', label = '外部动作', emptyText }) {
     const read = () => ({
       group,
       ...getDocument(),
@@ -78,25 +83,34 @@
       const documentId = Date.now() + ':' + Math.random();
       window.addEventListener('message', (event) => {
         if (event.source !== window.parent || !sameOrigin(event) || !event.data) return;
-        if (event.data.type === 'ct-external-actions-request') {
+        if (event.data.type === 'ct-' + channel + '-actions-request') {
           window.parent.postMessage({
-            type: 'ct-external-actions-state',
+            type: 'ct-' + channel + '-actions-state',
             requestId: event.data.requestId,
             documentId,
             context: read()
           }, targetOrigin);
-        } else if (event.data.type === 'ct-external-action-run' && event.data.documentId === documentId) {
+        } else if (event.data.type === 'ct-' + channel + '-action-run' && event.data.documentId === documentId
+          && (channel === 'external' || event.data.orderNo === read().no)) {
           run(event.data.key);
         }
       });
+      if (channel === 'internal') {
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            window.parent.postMessage({ type: 'ct-internal-actions-dismiss' }, targetOrigin);
+          }
+        });
+      }
       return;
     }
 
+    if (!toolbar) return;
     const details = document.createElement('details');
     details.className = 'external-actions-local';
     const toggle = document.createElement('summary');
     toggle.className = buttonClass;
-    toggle.textContent = '外部动作';
+    toggle.textContent = label;
     const panel = document.createElement('div');
     panel.className = 'external-actions-panel';
     details.append(toggle, panel);
@@ -105,10 +119,15 @@
       details.open = false;
       toggle.focus();
       run(key);
-    });
+    }, emptyText);
     details.addEventListener('toggle', () => {
       if (details.open) render(read());
     });
+    if (channel === 'internal') {
+      document.addEventListener('change', () => {
+        if (details.open) render(read());
+      });
+    }
     details.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !details.open) return;
       details.open = false;

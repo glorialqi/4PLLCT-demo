@@ -8,6 +8,62 @@
     '建发物流（上海）有限公司'
   ];
   const receiptKey = (no) => 'ct:customerDemandReceipt:' + no;
+  const recordPrefix = 'ct:customerDemand:';
+
+  function readRecord(no) {
+    try {
+      return JSON.parse(localStorage.getItem(recordPrefix + no) || 'null');
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function updateRecord(no, changes) {
+    try {
+      localStorage.setItem(recordPrefix + no, JSON.stringify({ ...readRecord(no), ...changes }));
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function removeRecord(no) {
+    try {
+      localStorage.removeItem(recordPrefix + no);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function newDemandNo() {
+    const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()).replace(/-/g, '');
+    const used = new Set(makeRows().map((row) => row.demandNo));
+    for (let sequence = 1; sequence < 10000; sequence += 1) {
+      const no = 'XQ' + date + String(sequence).padStart(4, '0');
+      if (!used.has(no) && !readRecord(no)) return no;
+    }
+    return '';
+  }
+
+  function resolveOrder(no) {
+    for (const row of makeRows()) {
+      const order = row.orders.find((item) => item.id === no);
+      if (order?.record) return order.record;
+    }
+    return null;
+  }
+
+  function saveOrder(demandNo, order) {
+    const row = makeRows().find((item) => item.demandNo === demandNo);
+    if (row?.status !== 'received') return false;
+    const orders = readRecord(demandNo)?.newOrders || [];
+    return updateRecord(demandNo, { newOrders: [...orders.filter((item) => item.id !== order.id), order] });
+  }
+
+  function listGeneratedOrderNos() {
+    return makeRows().flatMap((row) => row.orders.filter((order) => order.record).map((order) => order.id));
+  }
 
   function readReceipt(no) {
     try {
@@ -54,8 +110,8 @@
         id: 'FCO20261201' + suffix,
         status,
         statusTone: tone,
-        contractNo: '测试 勿用 0714',
-        contractVersion: 'V1',
+        contractNo: 'CRM-20261201' + suffix,
+        contractVersion: 'V1.0',
         contractStatus: '已生效',
         productName: '花纹卷板',
         productQty: 80,
@@ -85,7 +141,7 @@
         company: '厦门建发生生物流有限公司'
       };
     };
-    return [
+    const rows = [
       Object.assign({}, base, {
         demandNo: 'XQ202610280031', status: 'received', progress: 'partial', orderCount: 1,
         orders: [order('执行中', 'running', '0009')], lineItems: [{ id: 'L1', name: '花纹卷板', qty: 80, generatedQty: 80, unit: '吨' }], receivedAt: '2026-12-01 10:00', updatedAt: '2026-12-01 10:00',
@@ -149,7 +205,6 @@
               ['是否免保险', '否', '否'],
               ['投保方', '我司（供应商）', '我司（供应商）'],
               ['是否免赔', '否', '否'],
-              ['合同范本来源', '客户', '客户'],
               ['签约方式', '线下签约', '线下签约'],
               ['合同正文类型', '手动上传合同', '手动上传合同']
             ]},
@@ -222,11 +277,64 @@
         ],
         lineCount: 2, receivedAt: '2026-12-01 10:30', updatedAt: '2026-12-01 16:20'
       })
-    ].map((row) => {
-      const receipt = row.status === 'pending' ? readReceipt(row.demandNo) : null;
-      return receipt ? { ...row, ...receipt, status: 'received', updatedAt: receipt.receivedAt } : row;
+    ];
+    const existingNos = new Set(rows.map((row) => row.demandNo));
+    try {
+      Object.keys(localStorage).filter((key) => key.startsWith(recordPrefix)).forEach((key) => {
+        const no = key.slice(recordPrefix.length);
+        const record = readRecord(no);
+        if (record?.detail && !existingNos.has(no)) rows.unshift({ ...base, demandNo: no, orders: [], lineItems: [] });
+      });
+    } catch (_error) {}
+
+    return rows.map((sample) => {
+      const record = readRecord(sample.demandNo);
+      const receipt = sample.status === 'pending' ? readReceipt(sample.demandNo) : null;
+      const row = { ...sample };
+      if (row.hasPendingVersion) {
+        row.status = 'pending';
+        row.updatedAt = row.pendingVersion.submittedAt;
+      }
+      if (receipt) Object.assign(row, receipt, { status: 'received', updatedAt: receipt.receivedAt });
+      if (record?.detail) {
+        const detail = record.detail;
+        Object.assign(row, {
+          customer: detail.customer, contact: detail.contactName, ourCompany: detail.ourCompany,
+          sourceSystem: detail.source.system, sourceType: detail.source.type, sourceNo: detail.source.no,
+          bizType: detail.bizType || row.bizType,
+          serviceScope: (detail.serviceScopes || []).join('、'), transportType: detail.serviceItems,
+          origin: detail.transportRequirement?.originPort, destination: detail.transportRequirement?.destinationPort,
+          latestShipmentDate: detail.transportRequirement?.latestShipmentDate,
+          createdDate: detail.system.createdAt.slice(0, 10), updatedAt: detail.system.updatedAt,
+          status: detail.status, version: detail.currentVersion, latestVersion: detail.versions.at(-1)?.version,
+          paused: detail.paused === true || detail.paused === '是',
+          hasPendingVersion: detail.versions.some((version) => version.status === 'pending' && version.type === '版本维护'),
+          pendingVersion: null,
+          receivedAt: detail.status === 'rejected' ? detail.source.rejectedAt : detail.source.receivedAt,
+          lineItems: detail.lines.map((line) => ({ id: line.id, name: line.name, qty: line.required, unit: line.unit }))
+        });
+      }
+      if (record?.rejection) {
+        Object.assign(row, { status: 'rejected', receivedAt: record.rejection.at, updatedAt: record.rejection.at });
+      }
+      const orderProducts = sample.lineItems.filter((line) => line.generatedQty > 0)
+        .map((line) => ({ lineId: line.id, name: line.name, qty: line.generatedQty, unit: line.unit }));
+      const sampleOrders = sample.orders.map((order) => ({ ...order, products: orderProducts }));
+      row.orders = [...sampleOrders, ...(record?.newOrders || [])];
+      row.orderCount = row.orders.length;
+      row.lineItems = row.lineItems.map((line) => ({
+        ...line, generatedQty: row.orders.filter((order) => order.status !== '已取消')
+          .flatMap((order) => order.products)
+          .filter((product) => product.lineId === line.id)
+          .reduce((sum, product) => sum + Number(product.qty || 0), 0)
+      }));
+      const hasQuantity = row.lineItems.some((line) => line.generatedQty > 0);
+      const allGenerated = row.lineItems.every((line) => line.generatedQty >= line.qty);
+      row.progress = !hasQuantity ? 'none' : !allGenerated ? 'partial'
+        : row.lineItems.some((line) => line.generatedQty > line.qty) ? 'over' : 'complete';
+      return row;
     });
   }
 
-  window.DemandData = { makeRows, companyOptions, readReceipt, saveReceipt };
+  window.DemandData = { makeRows, companyOptions, readReceipt, saveReceipt, readRecord, updateRecord, removeRecord, newDemandNo, resolveOrder, saveOrder, listGeneratedOrderNos };
 })();

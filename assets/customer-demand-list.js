@@ -29,6 +29,7 @@
   ];
   const progressPattern = ['partial', 'none', 'complete', 'none', 'over', 'complete', 'partial', 'none', 'over', 'partial', 'none', 'complete'];
   const statusMeta = {
+    created: { label: '创建', tone: 'closed' },
     pending: { label: '待接收', tone: 'pending' },
     received: { label: '执行中', tone: 'running' },
     rejected: { label: '已拒绝', tone: 'rejected' },
@@ -105,9 +106,9 @@
     });
   }
 
-  function detailUrl(row) {
+  function detailUrl(row, action) {
     const params = new URLSearchParams({ no: row.demandNo, from: 'customer-demand-list-prototype.html', status: row.status, sourceNo: row.sourceNo });
-    if (row.hasPendingVersion && row.pendingVersion) params.set('pendingVersion', row.pendingVersion.version);
+    if (action) params.set('action', action);
     if (ui.embedded) params.set('embed', '1');
     return 'customer-demand-detail-v3-prototype.html?' + params.toString();
   }
@@ -129,93 +130,6 @@
     });
   }
 
-  function acceptPendingVersion(row) {
-    if (!row || !row.hasPendingVersion) return;
-    row.version = row.pendingVersion && row.pendingVersion.version ? row.pendingVersion.version : 'V2';
-    row.contact = '李娟';
-    row.contactEmail = 'LJ@chinacnd.com';
-    if (Array.isArray(row.lineItems) && row.lineItems[0]) row.lineItems[0].qty = 100;
-    row.hasPendingVersion = false;
-    row.pendingVersion = null;
-    row.updatedAt = nowStamp();
-    relationDialog.classList.remove('demand-version-drawer');
-    ui.closeDialog(relationDialog);
-    renderRows();
-    ui.showToast('新版本已接收，租船订舱单当前版本更新为 ' + row.version, 'success');
-  }
-
-  function openRejectPendingVersion(row) {
-    openRelationForm({
-      title: '拒绝新版本',
-      body: '<p class="demand-dialog-copy">拒绝后本次待接收新版本将关闭，租船订舱单继续保留当前执行中的 V1。</p>' +
-        '<div class="demand-dialog-grid"><div class="demand-dialog-field field span-2"><label for="versionRejectReason">拒绝原因<span class="required">*</span></label><textarea id="versionRejectReason" name="reason" required placeholder="请填写拒绝原因"></textarea><div class="ui-field-message"></div></div></div>',
-      confirmText: '确认拒绝',
-      confirmClass: 'danger',
-      onSubmit: async ({ form, submitBtn }) => {
-        const reason = form.elements.reason;
-        if (!reason.value.trim()) {
-          UIState.setFieldState(reason, 'invalid', '请填写拒绝原因');
-          reason.focus();
-          return false;
-        }
-        UIState.setButtonLoading(submitBtn, true, '拒绝中');
-        await ui.delay(300);
-        row.versionRejectionReason = reason.value.trim();
-        row.hasPendingVersion = false;
-        row.pendingVersion = null;
-        row.updatedAt = nowStamp();
-        UIState.setButtonLoading(submitBtn, false);
-        renderRows();
-        ui.showToast('新版本已拒绝', 'success');
-      }
-    });
-  }
-
-  function openVersionComparison(row) {
-    const pending = row.pendingVersion || {};
-    const groups = Array.isArray(pending.fieldGroups) ? pending.fieldGroups : [];
-    const valueHtml = (value) => value == null || value === '' ? '--' : ui.escapeHtml(value);
-    const fieldSections = groups.map((group) => {
-      const changedFields = (group.fields || []).filter(([, before, after]) => String(before) !== String(after));
-      if (!changedFields.length) return '';
-      const rows = changedFields.map(([field, before, after]) =>
-        '<tr><td><strong>' + ui.escapeHtml(field) + '</strong></td>' +
-        '<td>' + valueHtml(before) + '</td>' +
-        '<td><strong>' + valueHtml(after) + '</strong></td></tr>'
-      ).join('');
-      return '<p class="demand-dialog-copy" style="margin-top:14px"><strong>' + ui.escapeHtml(group.title) + '</strong></p>' +
-        '<div class="demand-data-table-wrap"><table class="demand-compare-table"><thead><tr><th style="width:28%">字段</th><th>变更前（V1 执行中）</th><th>变更后（' + ui.escapeHtml(pending.version || 'V2') + ' 待接收）</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
-    }).join('');
-    const products = Array.isArray(pending.products) ? pending.products : [];
-    const productRows = products.map((item) => {
-      const changeTone = item.changeType === '新增' ? 'done' : item.changeType === '删除' ? 'exception' : 'pending';
-      return '<tr class="' + (String(item.version).indexOf('V2') === 0 ? 'is-new-version' : '') + '"><td><span class="demand-version-chip">' + ui.escapeHtml(item.version) + '</span><br>' + ui.statusTag(item.changeType || '变更前', changeTone) + '</td>' +
-      '<td><strong>' + ui.escapeHtml(item.name) + '</strong><br><span class="demand-muted">' + ui.escapeHtml(item.description) + '</span><br><span class="demand-muted">' + ui.escapeHtml(item.nameEn) + '</span></td>' +
-      '<td><strong>' + ui.escapeHtml(item.qty) + ' ' + ui.escapeHtml(item.unit) + '</strong><br><span class="demand-muted">包装 ' + ui.escapeHtml(item.packageQty) + ' ' + ui.escapeHtml(item.packageUnit) + '</span></td>' +
-      '<td><span>单件重量 ' + ui.escapeHtml(item.pieceWeight) + '</span><br><span>规格 ' + ui.escapeHtml(item.spec) + '</span><br><span>层高 ' + ui.escapeHtml(item.layerHeight) + '</span></td>' +
-      '<td><span>溢装 ' + ui.escapeHtml(item.overRate) + ' / 短装 ' + ui.escapeHtml(item.underRate) + '</span><br><span>单价 ' + ui.escapeHtml(item.unitPrice) + '</span><br><strong>金额 ' + ui.escapeHtml(item.amount) + ' ' + ui.escapeHtml(item.currency) + '</strong></td>' +
-      '<td><span>' + ui.escapeHtml(item.contractNo) + '</span><br><span class="demand-muted">' + ui.escapeHtml(item.contractType) + '</span></td></tr>';
-    }).join('');
-    const tooltip = '来源系统 SSP 下发成功后完成版本维护，当前租船订舱单生成待接收新版本。列表仍展示执行中的 V1，以下仅展示有变化的字段及商品明细。';
-    relationDialog.innerHTML = '<form id="versionCompareForm" novalidate>' +
-      '<div class="demand-dialog-head"><div><h2 id="relationDialogTitle">查看新版本<span class="demand-version-help" tabindex="0" role="img" aria-label="' + ui.escapeHtml(tooltip) + '" data-tooltip="' + ui.escapeHtml(tooltip) + '">?</span></h2><span class="demand-logistics-drawer-caption">' + ui.escapeHtml(row.demandNo) + ' · 来源系统 ' + ui.escapeHtml(pending.sourceSystem || row.sourceSystem) + ' · 版本下发时间：' + ui.escapeHtml(pending.submittedAt || '--') + '</span></div><button class="demand-dialog-close" type="button" data-relation-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
-      '<div class="demand-dialog-body">' +
-        fieldSections +
-        '<p class="demand-dialog-copy" style="margin-top:16px"><strong>商品明细（列表）</strong></p>' +
-        '<div class="demand-data-table-wrap"><table class="demand-compare-table" aria-label="商品明细版本对比" style="table-layout:fixed;width:100%"><colgroup><col style="width:70px"><col style="width:120px"><col style="width:75px"><col style="width:85px"><col style="width:100px"><col style="width:120px"></colgroup><thead><tr><th>版本/变更</th><th>商品信息</th><th>数量/包装</th><th>重量/规格</th><th>费率/金额</th><th>合同信息</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
-      '</div>' +
-      '<div class="demand-dialog-footer" style="justify-content:flex-end"><button class="btn danger" type="button" data-version-reject>拒绝</button><button class="btn primary" type="button" data-version-receive>接收</button></div>' +
-      '</form>';
-    const form = relationDialog.querySelector('#versionCompareForm');
-    if (form) form.addEventListener('submit', (event) => event.preventDefault());
-    relationDialog.classList.add('demand-version-drawer');
-    relationDialog.querySelectorAll('[data-relation-close]').forEach((button) => {
-      button.addEventListener('click', () => { ui.closeDialog(relationDialog); relationDialog.classList.remove('demand-version-drawer'); });
-    });
-    relationDialog.querySelector('[data-version-receive]').addEventListener('click', () => acceptPendingVersion(row));
-    relationDialog.querySelector('[data-version-reject]').addEventListener('click', () => openRejectPendingVersion(row));
-    ui.openDialog(relationDialog);
-  }
   function openReceiveDialog(row) {
     const option = (value) => '<option value="' + ui.escapeHtml(value) + '" selected>' + ui.escapeHtml(value) + '</option>';
     openRelationForm({
@@ -263,6 +177,7 @@
       confirmText: '确认拒绝',
       confirmClass: 'danger',
       onSubmit: async ({ form, submitBtn }) => {
+        if (submitBtn.disabled) return false;
         const reason = form.elements.reason;
         if (!reason.value.trim()) {
           UIState.setFieldState(reason, 'invalid', '请填写拒绝原因');
@@ -271,13 +186,13 @@
         }
         UIState.setButtonLoading(submitBtn, true, '拒绝中');
         await ui.delay(320);
-        row.status = 'rejected';
-        row.progress = 'none';
-        row.orderCount = 0;
-        row.orders = [];
-        row.rejectionReason = reason.value.trim();
-        row.updatedAt = nowStamp();
         UIState.setButtonLoading(submitBtn, false);
+        const rejection = { reason: reason.value.trim(), at: nowStamp(), by: '鲤鱼旗' };
+        if (!window.DemandData.updateRecord(row.demandNo, { rejection })) {
+          ui.showToast('拒绝结果保存失败，请重试', 'error');
+          return false;
+        }
+        state.rows = window.DemandData.makeRows();
         renderRows();
         ui.showToast('租船订舱单 ' + row.demandNo + ' 已拒绝', 'success');
       }
@@ -306,7 +221,6 @@
     body.innerHTML = pageRows.map((row) => {
       const status = statusMeta[row.status];
       const progress = progressMeta[row.progress];
-      const startOrderUrl = 'customer-order-detail-prototype.html?mode=create&from=customer-demand-list-prototype.html&demandNo=' + encodeURIComponent(row.demandNo) + (ui.embedded ? '&embed=1' : '');
       const viewCustomerOrdersAction = row.orderCount
         ? '<button class="btn link" type="button" data-view-customer-orders="' + ui.escapeHtml(row.demandNo) + '">查看客户订单</button>'
         : '';
@@ -314,16 +228,12 @@
       if (row.status === 'pending') {
         rowActions = '<button class="btn link" type="button" data-list-action="receive" data-demand-no="' + ui.escapeHtml(row.demandNo) + '">接收</button><button class="btn link" type="button" data-list-action="reject" data-demand-no="' + ui.escapeHtml(row.demandNo) + '">拒绝</button>';
       } else if (row.status === 'received') {
-        rowActions = '<a class="btn link" href="' + startOrderUrl + '">发起客户订单</a>' + viewCustomerOrdersAction +
-          (row.hasPendingVersion ? '<button class="btn link" type="button" data-view-new-version="' + ui.escapeHtml(row.demandNo) + '">查看新版本</button>' : '');
-      } else if (row.status === 'completed') {
-        rowActions = viewCustomerOrdersAction;
-      } else {
-        rowActions = '';
+        rowActions = '<button class="btn link" type="button" data-create-customer-order="' + ui.escapeHtml(row.demandNo) + '">发起客户订单</button>';
       }
+      rowActions += viewCustomerOrdersAction;
       return '<tr class="' + (row.hasPendingVersion ? 'has-pending-version' : '' ) + '" data-demand-no="' + ui.escapeHtml(row.demandNo) + '" data-status="' + row.status + '" tabindex="0">' +
         '<td class="sticky-no"><a class="cell-link" href="' + ui.escapeHtml(detailUrl(row)) + '">' + ui.escapeHtml(row.demandNo) + '</a></td>' +
-        '<td><span class="demand-version-chip">' + ui.escapeHtml(row.version || 'V1') + '</span></td>' +
+        '<td><span class="demand-version-chip">' + ui.escapeHtml(row.latestVersion || row.pendingVersion?.version || row.version || 'V1') + '</span></td>' +
         '<td>' + ui.statusTag(status.label, status.tone) + '</td>' +
         '<td>' + ui.statusTag(progress.label, progress.tone) + '</td>' +
         '<td><span class="truncate-cell" title="' + ui.escapeHtml(row.customer) + '">' + ui.escapeHtml(row.customer) + '</span></td>' +
@@ -645,26 +555,65 @@
   const addDemandBtn = document.getElementById('addDemandBtn');
   if (addDemandBtn) {
     addDemandBtn.addEventListener('click', () => {
-      const params = new URLSearchParams({ from: 'customer-demand-list-prototype.html', mode: 'new', status: 'created' });
-      if (ui.embedded) params.set('embed', '1');
-      window.location.href = 'customer-demand-detail-v3-prototype.html?' + params.toString();
+      const no = window.DemandData.newDemandNo();
+      if (!no || !window.DemandData.updateRecord(no, {})) {
+        ui.showToast('租船订舱单创建失败，请重试', 'error');
+        return;
+      }
+      rememberList();
+      const params = new URLSearchParams({ no, from: 'customer-demand-list-prototype.html', mode: 'new', status: 'created' });
+      if (window.self !== window.top) {
+        addDemandBtn.disabled = true;
+        const channel = new MessageChannel();
+        const fallbackTimer = window.setTimeout(() => {
+          channel.port1.close();
+          addDemandBtn.disabled = false;
+          params.set('embed', '1');
+          params.set('inListFrame', '1');
+          window.location.href = 'customer-demand-detail-v3-prototype.html?' + params.toString();
+        }, 500);
+        channel.port1.onmessage = () => {
+          window.clearTimeout(fallbackTimer);
+          channel.port1.close();
+          addDemandBtn.disabled = false;
+        };
+        const targetOrigin = window.location.protocol === 'file:' ? '*' : window.location.origin;
+        window.parent.postMessage({ type: 'ct-open-demand-draft', no }, targetOrigin, [channel.port2]);
+        return;
+      }
+      const url = 'customer-demand-detail-v3-prototype.html?' + params.toString();
+      if (!window.open(url, '_blank')) window.location.href = url;
     });
   }
 
   body.addEventListener('click', (event) => {
+    const createOrder = event.target.closest('[data-create-customer-order]');
+    if (createOrder) {
+      const row = window.DemandData.makeRows().find((item) => item.demandNo === createOrder.dataset.createCustomerOrder);
+      ui.openOrderProductDialog(row, (selectedIds) => {
+        const currentRow = window.DemandData.makeRows().find((item) => item.demandNo === row.demandNo);
+        if (currentRow?.status !== 'received') {
+          ui.showToast('租船订舱单状态已变化，请刷新后重试', 'error');
+          return false;
+        }
+        const url = new URL(detailUrl(currentRow, 'create-order'), window.location.href);
+        selectedIds.forEach((id) => url.searchParams.append('productId', id));
+        rememberList();
+        window.location.href = url.href;
+        return true;
+      });
+      return;
+    }
     const actionButton = event.target.closest('[data-list-action]');
     if (actionButton) {
       const row = state.rows.find((item) => item.demandNo === actionButton.dataset.demandNo);
       if (row) {
-        if (actionButton.dataset.listAction === 'receive') openReceiveDialog(row);
+        const action = actionButton.dataset.listAction;
+        if (row.hasPendingVersion || window.DemandData.readRecord(row.demandNo)?.detail) {
+          window.location.href = detailUrl(row, action);
+        } else if (action === 'receive') openReceiveDialog(row);
         else openRejectDialog(row);
       }
-      return;
-    }
-    const versionButton = event.target.closest('[data-view-new-version]');
-    if (versionButton) {
-      const row = state.rows.find((item) => item.demandNo === versionButton.dataset.viewNewVersion);
-      if (row) openVersionComparison(row);
       return;
     }
     const button = event.target.closest('[data-view-customer-orders]');
@@ -706,8 +655,28 @@
     renderRows();
   });
 
-  setExtendedVisible(false);
+  function rememberList() {
+    const values = Object.fromEntries(Array.from(queryForm.elements, (field) => [field.id, field.value]));
+    history.replaceState({ demandList: { values, status: state.status, page: state.page, pageSize: state.pageSize,
+      expanded: moreQueryBtn.getAttribute('aria-expanded') === 'true', left: tableScroll.scrollLeft, top: tableScroll.scrollTop } }, '');
+  }
+
+  function refreshRows() {
+    state.rows = window.DemandData.makeRows();
+    renderRows();
+  }
+
+  const savedList = history.state?.demandList;
+  if (savedList) {
+    Object.assign(state, { status: savedList.status, page: savedList.page, pageSize: savedList.pageSize });
+    Object.entries(savedList.values).forEach(([id, value]) => { if (document.getElementById(id)) document.getElementById(id).value = value; });
+  }
+  setExtendedVisible(Boolean(savedList?.expanded));
   renderRows();
+  if (savedList) tableScroll.scrollTo(savedList.left, savedList.top);
+  window.addEventListener('pagehide', rememberList);
+  window.addEventListener('pageshow', (event) => { if (event.persisted) refreshRows(); });
+  window.addEventListener('storage', (event) => { if (event.key?.startsWith('ct:customerDemand:')) refreshRows(); });
   ui.notifyParent('customer-demand-list', 'list');
 })();
 

@@ -245,6 +245,7 @@ svg { display: block; }
   transition: .15s ease;
 }
 .sidebar-action:hover { color: var(--blue); border-color: #bfdbfe; background: #f8fbff; }
+.sidebar-bottom #internalActionsToggle { margin-top: 6px; }
 .sidebar-action[aria-expanded="true"] { color: var(--blue); border-color: #bfdbfe; background: var(--blue-soft); }
 .sidebar-action-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sidebar-version { margin-top: 8px; color: #5b6778; font-size: 11px; text-align: center; }

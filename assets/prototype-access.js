@@ -16,6 +16,7 @@
     admin: ['*'],
     operator: [
       'customerOrders.view', 'customerOrders.create', 'customerOrders.edit', 'customerOrders.submit',
+      'customerOrders.maintainVersion', 'customerOrders.approve',
       'logistics.view', 'logistics.create', 'logistics.edit', 'logistics.execute',
       'trade.view', 'trade.pull', 'trade.generate'
     ],
@@ -102,6 +103,7 @@
 
   function applyCustomerOrderList() {
     if (!can('customerOrders.create')) disableText(['新增订单'], 'customerOrders.create', '新增订单');
+    if (!can('customerOrders.maintainVersion')) disableText(['^版本维护$'], 'customerOrders.maintainVersion', '版本维护');
     if (!can('customerOrders.edit')) {
       disableText(['合并/拆分订单', '取消订单', '复制订单', '完结订单', '取消完结', '查看物流安排'], 'customerOrders.edit', '编辑客户订单');
     }

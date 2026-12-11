@@ -2,24 +2,25 @@
   'use strict';
 
   const ui = window.DemandUI;
+  const data = window.DemandData;
   const params = new URLSearchParams(window.location.search);
   const requestedAction = params.get('action');
   const versionMaintenanceMode = params.get('mode') === 'version-maintenance';
   const demandNo = params.get('no') || 'XQ202610280031';
-  const listedPendingVersion = params.get('pendingVersion');
   const creatorNames = ['鲤鱼旗', '陈一一', '丁阳', '赵五'];
   const demandLastDigit = Number(demandNo.slice(-1));
   const demandCreator = Number.isInteger(demandLastDigit) && demandLastDigit > 0
     ? creatorNames[(demandLastDigit - 1) % creatorNames.length]
     : creatorNames[Array.from(demandNo).reduce((sum, char) => sum + char.charCodeAt(0), 0) % creatorNames.length];
   const allowedStatuses = ['created', 'pending', 'received', 'rejected', 'completed'];
-  const requestedStatus = allowedStatuses.includes(params.get('status'))
+  const listedDemand = data.makeRows().find((row) => row.demandNo === demandNo);
+  const storedDemand = data.readRecord(demandNo);
+  const requestedStatus = listedDemand?.status || (allowedStatuses.includes(params.get('status'))
     ? params.get('status')
     : allowedStatuses.includes(document.body.dataset.demandStatus)
       ? document.body.dataset.demandStatus
-      : 'received';
+      : 'received');
   const savedReceipt = ['pending', 'received'].includes(requestedStatus) ? window.DemandData.readReceipt(demandNo) : null;
-  const listedDemand = window.DemandData.makeRows().find((row) => row.demandNo === demandNo && row.status === (savedReceipt ? 'received' : requestedStatus));
   const $ = (id) => document.getElementById(id);
 
   const statusLabels = {
@@ -462,7 +463,6 @@
     },
     contractAgreement: {
       createContract: '是',
-      templateSource: '客户',
       signMethod: '线下签约',
       bodyType: '手动上传合同'
     },
@@ -599,6 +599,16 @@
         rejectionReason: '--',
         attachments: []
       };
+      const timestamp = nowText();
+      Object.assign(demand, {
+        customer: '', customerType: '', customerBusinessUnit: '', demandScene: '',
+        contactName: '', contactPhone: '', contactEmail: '', contactEmailRecipients: [],
+        businessDate: '', serviceScopes: [], serviceItems: '', shippingCategories: '',
+        tradeTerms: '', origin: '', destination: '', pickupDate: '', deliveryDate: '',
+        serviceRequirement: '', transportRequirement: {}, insurance: {}, contractAgreement: {},
+        booking: {}, lines: [],
+        system: { createdBy: '鲤鱼旗', createdAt: timestamp, updatedBy: '鲤鱼旗', updatedAt: timestamp }
+      });
       demand.orders = [];
       demand.executionFees = [];
       demand.reconciliations = [];
@@ -609,13 +619,13 @@
         type: '创建',
         changeNo: '--',
         status: 'created',
-        submittedAt: '2026-10-27 14:52',
+        submittedAt: '--',
         handledBy: '--',
         effectiveAt: '--',
         reason: '客户需求已创建，等待提交',
-        snapshot: firstSnapshot
+        snapshot: { quantities: {}, pickupDate: '' }
       }];
-      demand.timeline = [{ time: '2026-10-27 14:52', title: '需求已创建', text: '手工创建客户需求，尚未提交。' }];
+      demand.timeline = [{ time: timestamp, title: '租船订舱单已创建', text: '手工创建，尚未提交。' }];
     } else if (requestedStatus === 'pending' || savedReceipt) {
       demand.status = 'pending';
       demand.currentVersion = 'V1';
@@ -721,8 +731,65 @@
   applyStatusVariant();
   if (savedReceipt) applyReceipt(savedReceipt);
 
-  const listedSourceNo = params.get('sourceNo');
-  if (listedSourceNo && demand.status !== 'created') demand.source.no = listedSourceNo;
+  if (listedDemand && !storedDemand?.detail) {
+    const templateLines = demand.lines;
+    demand.lines = listedDemand.lineItems.map((line, index) => ({
+      ...(templateLines.find((item) => item.name === line.name) || {}),
+      id: line.id, no: index + 1, name: line.name, required: line.qty, unit: line.unit
+    }));
+    demand.source.no = listedDemand.sourceNo;
+    demand.contactName = listedDemand.contact;
+    Object.assign(demand.transportRequirement, {
+      originPort: listedDemand.origin, destinationPort: listedDemand.destination, latestShipmentDate: listedDemand.latestShipmentDate
+    });
+    const pending = listedDemand.pendingVersion;
+    const current = demand.versions[0];
+    current.version = listedDemand.version;
+    current.snapshot = { quantities: Object.fromEntries(demand.lines.map((line) => [line.id, line.required])), pickupDate: demand.pickupDate };
+    demand.currentVersion = current.version;
+    demand.versions = [current];
+    if (pending) {
+      current.status = 'received';
+      current.effectiveAt = listedDemand.receivedAt;
+      const changedFields = new Map(pending.fieldGroups.flatMap((group) => group.fields.map(([label, , value]) => [label, value])));
+      const lines = pending.products.filter((product) => product.version.startsWith(pending.version)).map((product, index) => {
+        const existing = demand.lines.find((line) => line.name === product.name);
+        return {
+          ...existing, id: existing?.id || 'L' + (index + 1), no: index + 1,
+          name: product.name, description: product.description, nameEn: product.nameEn,
+          required: Number(product.qty), unit: product.unit, packageQuantity: Number(product.packageQty), packageUnit: product.packageUnit,
+          pieceWeightDescription: product.pieceWeight, specDimensions: product.spec, layerHeightDescription: product.layerHeight,
+          overRate: parseFloat(product.overRate), underRate: parseFloat(product.underRate),
+          goodsValueUnitPrice: Number(product.unitPrice), goodsValueAmount: Number(product.amount.replaceAll(',', '')),
+          goodsValueCurrency: product.currency, tradeContractNo: product.contractNo, tradeContractType: product.contractType
+        };
+      });
+      demand.versions.push({
+        version: pending.version, type: '版本维护', changeNo: '--', status: 'pending',
+        submittedAt: pending.submittedAt, handledBy: '--', effectiveAt: '--',
+        snapshot: {
+          quantities: Object.fromEntries(lines.map((line) => [line.id, line.required])),
+          pickupDate: demand.pickupDate,
+          fields: {
+            lines, contactName: changedFields.get('客户联系人'), contactEmail: changedFields.get('客户联系人邮箱'),
+            transportRequirement: {
+              ...demand.transportRequirement, destinationPort: changedFields.get('目的港'),
+              dischargeTerms: changedFields.get('卸货条款'), commissionRate: parseFloat(changedFields.get('佣金比例'))
+            }
+          }
+        }
+      });
+    }
+  }
+  if (storedDemand?.detail) Object.assign(demand, storedDemand.detail);
+  demand.paused = demand.paused === true || demand.paused === '是';
+  if (storedDemand?.rejection) {
+    const { at, by, reason } = storedDemand.rejection;
+    Object.assign(demand.source, { rejectedAt: at, rejector: by, rejectionReason: reason });
+    const version = demand.versions.at(-1);
+    Object.assign(version, { status: 'rejected', handledBy: by, rejectionReason: reason });
+    demand.timeline.push({ time: at, title: '租船订舱单已拒绝', text: by + '拒绝：' + reason });
+  }
 
   if (versionMaintenanceMode) {
     try {
@@ -732,6 +799,22 @@
     } catch (error) {
       console.warn('Unable to restore version maintenance draft', error);
     }
+  }
+
+  function persistDemand() {
+    demand.system.updatedBy = '鲤鱼旗';
+    demand.system.updatedAt = nowText();
+    if (data.updateRecord(demand.no, { detail: demand, rejection: null })) return true;
+    ui.showToast('租船订舱单保存失败，请重试', 'error');
+    return false;
+  }
+
+  function changeDemand(apply) {
+    const before = structuredClone(demand);
+    apply();
+    if (persistDemand()) return true;
+    Object.assign(demand, before);
+    return false;
   }
 
   function currentVersion() {
@@ -751,15 +834,10 @@
     return demand.versions.find((version) => version.status === 'pending') || null;
   }
 
-  function arrangedFor(lineId) {
-    return demand.orders
-      .filter((order) => order.lineId === lineId && order.status !== '已取消')
-      .reduce((sum, order) => sum + Number(order.qty || 0), 0);
-  }
-
   function lineMetrics() {
+    const row = data.makeRows().find((item) => item.demandNo === demand.no);
     return demand.lines.map((line) => {
-      const arranged = arrangedFor(line.id);
+      const arranged = row?.lineItems.find((item) => item.id === line.id)?.generatedQty || 0;
       return Object.assign({}, line, {
         arranged,
         remaining: Math.max(line.required - arranged, 0),
@@ -793,10 +871,16 @@
 
   function renderSource() {
     const source = demand.source;
-    setText('sourceSystemValue', source.system);
-    setText('sourceNumberValue', source.no);
-    setText('createSourceSystemValue', source.system);
-    setText('createSourceNumberValue', source.no);
+    const isSsp = source.system === 'SSP';
+    const sourceType = isSsp ? 'SSP' : '手动创建';
+    const sourceNumber = isSsp ? (source.no ?? '') : '';
+    setText('sourceTypeValue', sourceType);
+    setText('createSourceTypeValue', sourceType);
+    $('sourceNumberValue').textContent = sourceNumber;
+    $('createSourceNumberValue').textContent = sourceNumber;
+    const pausedLabel = demand.paused ? '是' : '否';
+    setText('pausedValue', pausedLabel);
+    setText('createPausedValue', pausedLabel);
     const isRejected = demand.status === 'rejected';
     const handler = isRejected ? (source.rejector || '') : (source.receiver || '');
     const handledAt = isRejected ? (source.rejectedAt || '') : (source.receivedAt || '');
@@ -868,7 +952,6 @@
     const serviceScopeSelect = $('staticServiceScopeSelect');
     if (serviceScopeSelect) serviceScopeSelect.value = (demand.serviceScopes || [])[0] || '';
     const agreement = demand.contractAgreement || {};
-    setText('staticContractTemplateSourceValue', agreement.templateSource);
     setText('staticContractSignMethodValue', agreement.signMethod);
     setText('staticContractBodyTypeValue', agreement.bodyType);
 
@@ -938,18 +1021,11 @@
   function renderHeader() {
     setText('headerDemandNo', demand.no);
     const state = demand.status;
-    const pending = pendingVersion();
-    const listVersionHandledHere = demand.versions.some((version) => version.version === listedPendingVersion);
-    const pendingVersionNo = pending ? pending.version : (listVersionHandledHere ? null : listedPendingVersion);
-    const showNewVersion = state === 'received' && pendingVersionNo && pendingVersionNo !== demand.currentVersion;
-    const newVersionBadge = $('headerNewVersionBadge');
-    newVersionBadge.textContent = showNewVersion ? '存在新版本 ' + pendingVersionNo : '';
-    newVersionBadge.hidden = !showNewVersion;
     $('headerStatusBadge').textContent = statusLabels[demand.status];
     $('headerStatusBadge').className = 'status ' + statusTones[demand.status];
     document.title = '租船订舱单详情 · ' + statusLabels[demand.status];
 
-    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn', 'startCustomerOrderBtn'].forEach((id) => {
+    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn', 'startCustomerOrderBtn', 'pauseDemandBtn', 'resumeDemandBtn'].forEach((id) => {
       if ($(id)) $(id).hidden = true;
     });
 
@@ -962,11 +1038,14 @@
       if ($('receivePendingBtn')) $('receivePendingBtn').hidden = false;
     } else if (state === 'received') {
       if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').hidden = false;
+      if (demand.paused) $('resumeDemandBtn').hidden = false;
+      else $('pauseDemandBtn').hidden = false;
     }
 
-    $('viewCustomerOrdersBtn').hidden = state !== 'received' && state !== 'completed';
+    const orderCount = data.makeRows().find((item) => item.demandNo === demand.no)?.orderCount || 0;
+    $('viewCustomerOrdersBtn').hidden = state === 'created' || orderCount === 0;
 
-    const canViewHistory = state === 'received' || (state !== 'created' && demand.versions.length > 1);
+    const canViewHistory = state !== 'created' && demand.versions.length > 1;
     $('historyBtn').hidden = !canViewHistory;
   }
   function orderContractAttachmentsMarkup(order) {
@@ -1232,20 +1311,7 @@
   }
 
   function historyVersions() {
-    const pending = listedDemand?.pendingVersion;
-    if (!pending || pending.version !== listedPendingVersion || demand.versions.some((version) => version.version === pending.version)) {
-      return demand.versions;
-    }
-    return [...demand.versions, {
-      version: pending.version,
-      type: '版本维护',
-      status: pending.status,
-      changeNo: '--',
-      submittedAt: pending.submittedAt,
-      handledBy: '--',
-      effectiveAt: '--',
-      reason: pending.sourceSystem + ' 下发待接收版本'
-    }];
+    return demand.versions;
   }
 
   function renderVersions() {
@@ -1343,6 +1409,8 @@
     const isCreated = demand.status === 'created';
     $('createDemandForm').hidden = !isCreated;
     $('staticDemandInfoSection').hidden = isCreated;
+    $('staticContractAgreementSection').hidden = isCreated;
+    $('staticInsuranceSection').hidden = isCreated;
     if ($('receiveOrgSection')) $('receiveOrgSection').hidden = isCreated;
     if ($('staticProductDetailSection')) $('staticProductDetailSection').hidden = isCreated;
     if ($('staticQuoteSection')) $('staticQuoteSection').hidden = isCreated;
@@ -1398,6 +1466,7 @@
     if (!form) return;
     const values = {
       createCustomer: demand.customer,
+      createOurCompany: demand.ourCompany,
       createCustomerType: demand.customerType,
       createCustomerBusinessUnit: demand.customerBusinessUnit,
       createContact: demand.contactName,
@@ -1411,6 +1480,22 @@
       createServiceRequirement: demand.serviceRequirement
     };
     Object.entries(values).forEach(([id, value]) => { if ($(id)) $(id).value = value || ''; });
+    const agreement = demand.contractAgreement || {};
+    const insurance = demand.insurance || {};
+    const agreementValues = {
+      createContractSignMethod: agreement.signMethod,
+      createContractBodyType: agreement.bodyType,
+      createInsuranceExempt: insurance.exempt,
+      createPolicyholder: insurance.policyholder,
+      createDeductible: insurance.deductible
+    };
+    Object.entries(agreementValues).forEach(([id, value]) => {
+      const field = $(id);
+      if (value && field instanceof HTMLSelectElement && !Array.from(field.options).some((option) => option.value === value)) {
+        field.add(new Option(value, value));
+      }
+      field.value = value ?? '';
+    });
     const org = demand.receiveOrg || {};
     const orgValues = {
       createSalesperson: org.salesperson,
@@ -1441,7 +1526,7 @@
       createDestinationTerminal: transport.destinationTerminal,
       createLatestShipmentDate: transport.latestShipmentDate,
       createDischargeTerms: transport.dischargeTerms,
-      createDirectSailing: transport.directSailing || '是',
+      createDirectSailing: transport.directSailing || '',
       createVesselCertificateRequirement: transport.vesselCertificateRequirement,
       createTransportVesselAgeRequirement: transport.vesselAgeRequirement,
       createCommissionRate: transport.commissionRate
@@ -1611,6 +1696,8 @@
     ['createTransportTypeField', 'createShippingCategoryField'].forEach((id) => {
       if ($(id)) $(id).hidden = !transportScope;
     });
+    $('createServiceItems').required = transportScope;
+    $('createShippingCategories').required = transportScope;
     const waterTransport = transportScope && $('createServiceItems')?.value === '水运';
     const pieceCargo = transportScope && $('createShippingCategories')?.value === '件杂';
     const showWaterBulk = waterTransport && pieceCargo;
@@ -1624,6 +1711,7 @@
     const form = $('createDemandForm');
     if (!form) return false;
     demand.customer = form.elements.customer.value.trim();
+    demand.ourCompany = form.elements.ourCompany.value;
     demand.receiveOrg = {
       salesperson: form.elements.salesperson.value.trim(),
       department: form.elements.salesDepartment.value.trim(),
@@ -1644,6 +1732,17 @@
     demand.shippingCategories = form.elements.shippingCategories.value;
     demand.tradeTerms = form.elements.tradeTerms.value;
     demand.serviceRequirement = form.elements.serviceRequirement.value.trim();
+    demand.contractAgreement = {
+      ...demand.contractAgreement,
+      signMethod: form.elements.contractSignMethod.value,
+      bodyType: form.elements.contractBodyType.value
+    };
+    demand.insurance = {
+      ...demand.insurance,
+      exempt: form.elements.insuranceExempt.value,
+      policyholder: form.elements.policyholder.value.trim(),
+      deductible: form.elements.deductible.value
+    };
 
     demand.transportRequirement = {
       originPort: form.elements.originPort.value.trim(),
@@ -1756,8 +1855,7 @@
       }
     }
     readCreateForm();
-    demand.system.updatedBy = '鲤鱼旗';
-    demand.system.updatedAt = nowText();
+    if (!silent && !persistDemand()) return false;
     renderHeader();
     renderSystemInfo();
     if (!silent) {
@@ -1770,16 +1868,12 @@
   function submitCreatedDemand(kind) {
     if (demand.status !== 'created') return;
     if (!saveCreateDraft(true, true)) return;
-    const version = currentVersion();
-    version.status = 'pending';
-    version.handledBy = '--';
-    version.effectiveAt = '--';
-    demand.status = 'pending';
-    demand.timeline.push({
-      time: nowText(),
-      title: version.version + ' 已提交',
-      text: kind === 'submit' ? '客户需求已提交，进入待接收状态。' : '客户需求已提交，准备生成' + (kind === 'delegation' ? '物流委托' : '物流需求') + '。'
-    });
+    if (!changeDemand(() => {
+      const version = currentVersion();
+      Object.assign(version, { status: 'pending', submittedAt: nowText(), submittedBy: '鲤鱼旗', handledBy: '--', effectiveAt: '--' });
+      demand.status = 'pending';
+      demand.timeline.push({ time: version.submittedAt, title: version.version + ' 已提交', text: '租船订舱单进入待接收状态。' });
+    })) return;
     if (dirtyState) dirtyState.markClean();
     renderAll();
     if (kind === 'logistics' || kind === 'delegation') {
@@ -1828,6 +1922,21 @@
     demand.timeline.push({ time: receipt.receivedAt, title: '客户需求已接收', text: receipt.receiver + '接收客户需求，并录入 4PL 组织信息；来源直连数据已锁定为只读。' });
   }
 
+  function setDemandPaused(paused) {
+    if (demand.status !== 'received' || demand.paused === paused) return;
+    const at = nowText();
+    if (!changeDemand(() => {
+      demand.paused = paused;
+      demand.timeline.push({
+        time: at,
+        title: paused ? '租船订舱单已暂停' : '租船订舱单已恢复',
+        text: paused ? '暂停状态已保存。' : '暂停状态已清除，租船订舱单恢复正常。'
+      });
+    })) return;
+    renderAll();
+    ui.showToast(paused ? '租船订舱单已暂停' : '租船订舱单已恢复', 'success');
+  }
+
   function receiveDemand() {
     if (demand.status !== 'pending') {
       ui.showToast('当前客户需求不是待接收状态', 'error');
@@ -1836,7 +1945,7 @@
     const option = (value, label) => '<option value="' + esc(value) + '"' + (value === label ? ' selected' : '') + '>' + esc(value) + '</option>';
     openActionDialog({
       title: '接收客户需求',
-      body: '<p class="demand-dialog-copy">请录入 4PL 侧组织信息。来源系统直连数据在接收后只读，不允许手工修改。</p>' +
+      body: '<p class="demand-dialog-copy">请录入 4PL 侧组织信息。SSP 直连下发的数据在接收后只读。</p>' +
         '<div class="demand-dialog-grid">' +
         '<div class="demand-dialog-field field"><label for="receiveSalesperson">业务员<span class="required">*</span></label><select id="receiveSalesperson" name="salesperson" required>' + option('李琛') + '</select><div class="ui-field-message"></div></div>' +
         '<div class="demand-dialog-field field"><label for="receiveDepartment">业务员部门<span class="required">*</span></label><select id="receiveDepartment" name="department" required>' + option('业务一部') + '</select><div class="ui-field-message"></div></div>' +
@@ -1863,11 +1972,7 @@
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(320);
         UIState.setButtonLoading(submitBtn, false);
-        if (!window.DemandData.saveReceipt(demand.no, receipt)) {
-          ui.showToast('接收结果保存失败，请重试', 'error');
-          return false;
-        }
-        applyReceipt(receipt);
+        if (!changeDemand(() => applyReceipt(receipt))) return false;
         renderAll();
         ui.showToast('客户需求已接收，来源数据已锁定为只读', 'success');
       }
@@ -1886,6 +1991,7 @@
       confirmText: '确认拒绝',
       confirmClass: 'danger',
       onSubmit: async ({ form, submitBtn }) => {
+        if (submitBtn.disabled) return false;
         const field = form.elements.reason;
         if (!field.value.trim()) {
           UIState.setFieldState(field, 'invalid', '请填写拒绝原因');
@@ -1894,16 +2000,20 @@
         }
         UIState.setButtonLoading(submitBtn, true, '提交中');
         await ui.delay(300);
-        demand.status = 'rejected';
-        demand.source.rejector = '鲤鱼旗';
-        demand.source.rejectedAt = nowText();
-        demand.source.rejectionReason = field.value.trim();
-        demand.timeline.push({ time: nowText(), title: '客户需求已拒绝', text: '鲤鱼旗拒绝客户需求：' + demand.source.rejectionReason });
         UIState.setButtonLoading(submitBtn, false);
+        if (!changeDemand(() => markRejected(pendingVersion(), field.value.trim()))) return false;
         renderAll();
         ui.showToast('客户需求已拒绝', 'success');
       }
     });
+  }
+
+  function markRejected(version, reason) {
+    const at = nowText();
+    demand.status = 'rejected';
+    Object.assign(demand.source, { rejector: '鲤鱼旗', rejectedAt: at, rejectionReason: reason });
+    if (version) Object.assign(version, { status: 'rejected', handledBy: '鲤鱼旗', rejectionReason: reason, effectiveAt: '--' });
+    demand.timeline.push({ time: at, title: '租船订舱单已拒绝', text: '鲤鱼旗拒绝：' + reason });
   }
 
   function receiveVersion(versionNo) {
@@ -1915,19 +2025,21 @@
       body: '<p class="demand-dialog-copy">接收 <strong>' + esc(version.version) + '</strong> 后立即成为当前有效版本。已生成客户订单保留原来源版本，不会自动修改。</p><div class="demand-dialog-note">同一提交版本只能接收一次。</div>',
       confirmText: '接收并生效',
       onSubmit: async ({ submitBtn }) => {
+        if (submitBtn.disabled) return false;
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(350);
-        demand.versions.forEach((item) => { item.isCurrent = false; });
-        version.status = 'received';
-        version.handledBy = '鲤鱼旗';
-        version.effectiveAt = nowText();
-        version.isCurrent = true;
-        demand.currentVersion = version.version;
-        demand.status = 'received';
-        demand.pickupDate = version.snapshot.pickupDate;
-        demand.lines.forEach((line) => { line.required = Number(version.snapshot.quantities[line.id] || line.required); });
-        demand.timeline.push({ time: version.effectiveAt, title: version.version + ' 已接收', text: '鲤鱼旗接收版本 ' + version.version + '，版本即时生效。' });
         UIState.setButtonLoading(submitBtn, false);
+        if (!changeDemand(() => {
+          demand.versions.forEach((item) => { item.isCurrent = false; });
+          Object.assign(version, { status: 'received', handledBy: '鲤鱼旗', effectiveAt: nowText(), isCurrent: true });
+          demand.currentVersion = version.version;
+          demand.status = 'received';
+          Object.assign(demand.source, { receiver: version.handledBy, receivedAt: version.effectiveAt });
+          Object.assign(demand, version.snapshot.fields);
+          demand.pickupDate = version.snapshot.pickupDate;
+          demand.lines.forEach((line) => { line.required = Number(version.snapshot.quantities[line.id] ?? line.required); });
+          demand.timeline.push({ time: version.effectiveAt, title: version.version + ' 已接收', text: '鲤鱼旗接收版本 ' + version.version + '，版本即时生效。' });
+        })) return false;
         renderAll();
         ui.showToast(version.version + ' 已接收并生效', 'success');
       }
@@ -1936,46 +2048,8 @@
 
   function rejectVersion(versionNo) {
     const version = demand.versions.find((item) => item.version === versionNo);
-    if (demand.status === 'completed' || demand.status === 'voided') return ui.showToast('当前需求已结束，不能拒绝版本', 'error');
     if (!version || version.status !== 'pending') return ui.showToast('该版本已处理，不能重复拒绝', 'error');
-    const returnsToDraft = version.type === '版本维护' && effectiveVersions().length > 0;
-    const copy = returnsToDraft
-      ? '拒绝后，该新版本回到创建状态，可修改后重新提交；原有效版本历史仍保留。'
-      : '拒绝后需求进入创建状态，可修改后重新提交。';
-    openActionDialog({
-      title: '拒绝此版本',
-      body: '<p class="demand-dialog-copy">' + copy + '</p>' +
-        '<div class="demand-dialog-grid"><div class="demand-dialog-field field span-2"><label for="rejectReason">拒绝原因<span class="required">*</span></label><textarea id="rejectReason" name="reason" required placeholder="请填写拒绝原因"></textarea><div class="ui-field-message"></div></div></div>',
-      confirmText: '确认拒绝',
-      confirmClass: 'danger',
-      onSubmit: async ({ form, submitBtn }) => {
-        const field = form.elements.reason;
-        if (!field.value.trim()) {
-          UIState.setFieldState(field, 'invalid', '请填写拒绝原因');
-          field.focus();
-          return false;
-        }
-        UIState.setButtonLoading(submitBtn, true, '拒绝中');
-        await ui.delay(300);
-        version.status = returnsToDraft ? 'created' : 'rejected';
-        version.handledBy = '鲤鱼旗';
-        version.rejectionReason = field.value.trim();
-        version.effectiveAt = '--';
-        if (returnsToDraft) {
-          demand.status = 'created';
-          demand.currentVersion = version.version;
-          demand.pickupDate = version.snapshot.pickupDate;
-          demand.lines.forEach((line) => { line.required = Number(version.snapshot.quantities[line.id] || line.required); });
-          demand.timeline.push({ time: nowText(), title: version.version + ' 已拒绝', text: '鲤鱼旗拒绝：' + version.rejectionReason + '；新版本回到创建状态。' });
-        } else {
-          demand.status = effectiveVersions().length ? 'received' : 'created';
-          demand.timeline.push({ time: nowText(), title: version.version + ' 已拒绝', text: '鲤鱼旗拒绝：' + version.rejectionReason });
-        }
-        UIState.setButtonLoading(submitBtn, false);
-        renderAll();
-        ui.showToast(returnsToDraft ? '版本已拒绝，已回到创建状态' : '版本已拒绝', 'success');
-      }
-    });
+    rejectDemand();
   }
 
   function resubmitVersion(versionNo) {
@@ -2107,7 +2181,12 @@
         UIState.setButtonLoading(submitBtn, true, '删除中');
         await ui.delay(260);
         UIState.setButtonLoading(submitBtn, false);
-        window.location.href = 'customer-demand-list-prototype.html' + (ui.embedded ? '?embed=1' : '');
+        if (!data.removeRecord(demand.no)) {
+          ui.showToast('租船订舱单删除失败，请重试', 'error');
+          return false;
+        }
+        dirtyState?.markClean();
+        returnToList();
       }
     });
   }
@@ -2187,22 +2266,17 @@
     }, 0);
     const nextVersion = 'V' + (maxVersion + 1);
     const timestamp = nowText();
-    demand.versions.push({
-      version: nextVersion,
-      type: '版本维护',
-      changeNo: 'M' + timestamp.replace(/\D/g, '').slice(0, 12),
-      status: 'pending',
-      submittedAt: timestamp,
-      handledBy: '--',
-      effectiveAt: '--',
-      reason: '来源系统 SSP 直连下发服务要求，系统生成待接收新版本',
-      snapshot: sourceSnapshot
-    });
-    demand.timeline.push({
-      time: timestamp,
-      title: '存在新版本',
-      text: '系统直连生成待接收版本 ' + nextVersion + '，当前执行版本仍为 ' + demand.currentVersion + '。'
-    });
+    if (!changeDemand(() => {
+      demand.status = 'pending';
+      demand.versions.push({
+        version: nextVersion, type: '版本维护', changeNo: '--', status: 'pending',
+        submittedAt: timestamp, submittedBy: 'SSP', handledBy: '--', effectiveAt: '--',
+        reason: 'SSP 沿用来源单号 ' + demand.source.no + ' 重新下发服务要求',
+        snapshot: sourceSnapshot
+      });
+      demand.timeline.push({ time: timestamp, title: nextVersion + ' 待接收',
+        text: 'SSP 使用原来源单号重新下发，原生效版本及关联订单保留。' });
+    })) return;
     renderAll();
     ui.showToast('存在新版本：' + nextVersion + '（待接收）', 'success');
   }
@@ -2359,37 +2433,54 @@
     });
   }
 
-  function openCreateOrder() {
+  function openCreateOrder(fromList = false, selectedIds = []) {
     if (demand.status !== 'received' || !currentVersion()) {
       ui.showToast('当前需求没有可用的有效版本，不能发起客户订单', 'error');
       return;
     }
-    const primaryLine = demand.lines[0] || {};
-    const pieceWeight = Number(String(primaryLine.pieceWeightDescription || '').replace(/[^\d.]/g, '')) || 0;
-    const standardQty = Number(primaryLine.required || primaryLine.packageQuantity || 0);
-    const pieceCount = pieceWeight > 0 ? Math.max(1, Math.round(standardQty / pieceWeight)) : Number(primaryLine.packageQuantity || standardQty);
-    const orderProduct = {
-      id: 'P1', sourceProductId: 'P1', name: primaryLine.name || '',
-      description: primaryLine.description || '', pieceCount,
-      pieceCountUnit: '件', grossWeight: standardQty,
-      grossWeightUnit: primaryLine.unit || '吨', volume: Number(primaryLine.volume || 0),
-      volumeUnit: 'm³', standardQty, standardUnit: primaryLine.unit || '吨',
-      pieceWeight: primaryLine.pieceWeightDescription || '',
-      specDimensions: primaryLine.specDimensions || primaryLine.spec || '',
-      heightDescription: primaryLine.layerHeightDescription || '',
-      overRate: Number(primaryLine.overRate || 0), underRate: Number(primaryLine.underRate || 0),
-      goodsValueUnitPrice: Number(primaryLine.goodsValueUnitPrice || 0),
-      goodsValueAmount: Number(primaryLine.goodsValueAmount || 0), goodsValueCurrency: 'CNY',
-      englishName: primaryLine.nameEn || '', tradeContractNo: primaryLine.tradeContractNo || '',
-      tradeContractType: primaryLine.tradeContractType || '销售合同'
-    };
+    if (!demand.customer || !demand.lines.length || !demand.serviceScopes.length) {
+      ui.showToast('请完善客户、商品和服务范围后再发起客户订单', 'error');
+      return;
+    }
+    if (!selectedIds.length) {
+      ui.openOrderProductDialog({
+        demandNo: demand.no,
+        status: demand.status,
+        lineItems: lineMetrics().map((line) => ({
+          id: line.id, name: line.name, qty: line.required, generatedQty: line.arranged, unit: line.unit
+        }))
+      }, (ids) => openCreateOrder(fromList, ids));
+      return;
+    }
+    const selectedLines = demand.lines.filter((line) => selectedIds.includes(line.id));
+    const currentRow = data.makeRows().find((row) => row.demandNo === demand.no);
+    if (currentRow?.status !== 'received' || selectedLines.length !== selectedIds.length) {
+      ui.showToast('租船订舱单或商品已变化，请刷新后重新选择', 'error');
+      return false;
+    }
+    const orderProducts = selectedLines.map((line) => {
+      const pieceWeight = Number(String(line.pieceWeightDescription || '').replace(/[^\d.]/g, '')) || 0;
+      const standardQty = Number(line.required);
+      const unit = line.unit || '吨';
+      return {
+        id: line.id, sourceProductId: line.id, name: line.name, description: line.description || '',
+        pieceCount: pieceWeight ? Math.max(1, Math.round(standardQty / pieceWeight)) : Number(line.packageQuantity || standardQty),
+        pieceCountUnit: '件', grossWeight: standardQty, grossWeightUnit: unit,
+        volume: Number(line.volume || 0), volumeUnit: 'm³', standardQty, standardUnit: unit,
+        pieceWeight: line.pieceWeightDescription || '', specDimensions: line.specDimensions || line.spec || '',
+        heightDescription: line.layerHeightDescription || '', overRate: Number(line.overRate || 0),
+        underRate: Number(line.underRate || 0), goodsValueUnitPrice: Number(line.goodsValueUnitPrice || 0),
+        goodsValueAmount: Number(line.goodsValueAmount || 0), goodsValueCurrency: line.goodsValueCurrency || 'CNY',
+        englishName: line.nameEn || '', tradeContractNo: line.tradeContractNo || '', tradeContractType: line.tradeContractType || ''
+      };
+    });
     const transport = demand.transportRequirement || {};
     const routeState = {
-      viewMode: 'card', activeTab: 0,
-      routes: [{
+      viewMode: 'card', activeTab: 0, orderProducts, serviceScope: demand.serviceScopes,
+      routes: demand.serviceScopes.includes('运输') ? [{
         id: 'R-demand-1', collapsed: false,
-        type: demand.serviceItems === '水运' ? '水运' : '汽运',
-        shipmentCategory: demand.shippingCategories || '件杂', shippingType: '国际航运',
+        type: demand.serviceItems,
+        shipmentCategory: demand.shippingCategories, shippingType: '国际航运',
         originPort: transport.originPort || '', originRegion: transport.originRegion || '',
         originContact: transport.originContact || '', originContactPhone: transport.originContactPhone || '',
         originTerminal: transport.originTerminal || '', destinationPort: transport.destinationPort || '',
@@ -2404,12 +2495,13 @@
           shipperInfo: demand.contactName ? demand.contactName + ' ' + (demand.contactPhone || '') : '',
           consigneeName: '', consigneeInfo: '', notifyName: '', notifyInfo: ''
         },
-        items: [{ ...orderProduct }]
-      }],
+        items: orderProducts.map((product) => ({ ...product }))
+      }] : [],
       estimatedReceivables: [], estimatedPayables: []
     };
     const snapshot = {
-      demandNo: demand.no, orderNo: 'CO-' + String(demand.businessDate || '').replace(/-/g, '') + '-001',
+      demandNo: demand.no, demandVersion: demand.currentVersion,
+      orderNo: 'FCO' + demand.no.slice(2) + '-' + Date.now().toString(36).toUpperCase(),
       creationMethod: '客户需求单', sourceNo: demand.no, sourceSystem: demand.source.system,
       sourceType: demand.source.type, customer: demand.customer, customerType: demand.customerType,
       customerBusinessUnit: demand.customerBusinessUnit, contactName: demand.contactName,
@@ -2417,19 +2509,23 @@
       receiveOrg: demand.receiveOrg, demandScene: demand.demandScene, businessDate: demand.businessDate,
       serviceScopes: demand.serviceScopes, serviceItems: demand.serviceItems,
       shippingCategories: demand.shippingCategories, tradeTerms: demand.tradeTerms,
-      serviceRequirement: demand.serviceRequirement, logisticsProjectNo: 'GT26Y0222',
+      serviceRequirement: demand.serviceRequirement, logisticsProjectNo: listedDemand?.upstreamDemand || '',
       customerOrderNo: demand.no, transportRequirement: transport,
-      contractAgreement: demand.contractAgreement, product: orderProduct, routeState
+      contractAgreement: demand.contractAgreement, routeState
     };
     try {
       sessionStorage.setItem('ct:customerOrderFromDemand', JSON.stringify(snapshot));
     } catch (error) {
       ui.showToast('客户需求单数据暂存失败，请重试', 'error');
-      return;
+      return false;
     }
-    const query = new URLSearchParams({ mode: 'create', from: 'customer-demand-detail-v3-prototype.html', demandNo: demand.no });
+    const from = fromList ? 'customer-demand-list-prototype.html' : 'customer-demand-detail-v3-prototype.html';
+    const query = new URLSearchParams({ mode: 'create', from, demandNo: demand.no });
     if (ui.embedded) query.set('embed', '1');
-    window.location.href = 'customer-order-detail-prototype.html?' + query.toString();
+    const url = 'customer-order-detail-prototype.html?' + query.toString();
+    if (fromList) window.location.replace(url);
+    else window.location.href = url;
+    return true;
   }
 
   function downloadFile(name, content, type) {
@@ -2515,7 +2611,9 @@
       if (pending && pending.type === '版本维护') rejectVersion(pending.version);
       else rejectDemand();
     });
-    if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').addEventListener('click', openCreateOrder);
+    if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').addEventListener('click', () => openCreateOrder());
+    if ($('pauseDemandBtn')) $('pauseDemandBtn').addEventListener('click', () => setDemandPaused(true));
+    if ($('resumeDemandBtn')) $('resumeDemandBtn').addEventListener('click', () => setDemandPaused(false));
     $('historyBtn').addEventListener('click', openHistory);
     const historyDrawer = $('historyDrawer');
     historyDrawer.addEventListener('click', (event) => {
@@ -2523,7 +2621,8 @@
     });
     $('historyExportBtn').addEventListener('click', exportVersions);
     $('viewCustomerOrdersBtn').addEventListener('click', () => {
-      ui.openRelatedOrdersDrawer($('relatedOrdersDrawer'), { ...listedDemand, demandNo: demand.no, customer: demand.customer });
+      const row = data.makeRows().find((item) => item.demandNo === demand.no);
+      ui.openRelatedOrdersDrawer($('relatedOrdersDrawer'), row);
     });
 
     $('createDemandForm').addEventListener('input', (event) => {
@@ -2697,19 +2796,36 @@
       const standalone = window.location.href.replace(/[?&]embed=1/, '');
       window.open(ui.embedded ? standalone : window.location.href, '_blank', 'noopener');
     });
-    $('backToListBtn').addEventListener('click', () => {
-      if (params.get('from') && window.history.length > 1) {
-        window.history.back();
-        return;
-      }
-      window.location.href = 'customer-demand-list-prototype.html' + (ui.embedded ? '?embed=1' : '');
-    });
+    $('backToListBtn').addEventListener('click', returnToList);
+  }
+
+  function returnToList() {
+    if (dirtyState?.isDirty() && !window.confirm('当前有未保存的修改，确定返回列表？')) return;
+    dirtyState?.markClean();
+    if (window.self !== window.top && params.get('mode') === 'new' && params.get('inListFrame') !== '1') {
+      const targetOrigin = window.location.protocol === 'file:' ? '*' : window.location.origin;
+      window.parent.postMessage({ type: 'ct-return-from-demand-draft' }, targetOrigin);
+      return;
+    }
+    if (window.opener && params.get('mode') === 'new') {
+      window.opener.focus();
+      window.close();
+      return;
+    }
+    if (params.get('from') && window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    window.location.href = 'customer-demand-list-prototype.html' + (ui.embedded ? '?embed=1' : '');
   }
 
   function init() {
     if (demand.status === 'created') {
       const form = $('createDemandForm');
+      const companies = new Set([...data.companyOptions, demand.ourCompany].filter(Boolean));
+      companies.forEach((company) => form.elements.ourCompany.add(new Option(company, company)));
       dirtyState = UIState.watchDirty(form, $('demandDirtyIndicator'));
+      if (params.get('mode') === 'new' && !storedDemand?.detail) persistDemand();
     }
     window.addEventListener('message', (event) => {
       if (event.data && event.data.type === 'close-demand-panorama') {
@@ -2725,15 +2841,17 @@
       buttonClass: 'btn',
       getDocument: () => ({ no: demand.no, status: statusLabels[demand.status] }),
       actions: {
-        'demand-version': { enabled: inProgress, run: maintainVersion },
-        'demand-complete': { enabled: inProgress, run: completeDemand },
-        'demand-reopen': { enabled: () => demand.status === 'completed', run: cancelCompletion }
+        'demand-version': { enabled: inProgress, run: maintainVersion }
       }
     });
-    if (requestedAction === 'receive' || requestedAction === 'reject') {
+    if (requestedAction === 'create-order') {
+      openCreateOrder(true, params.getAll('productId'));
+    } else if (requestedAction === 'receive' || requestedAction === 'reject') {
       window.setTimeout(() => {
         if (demand.status !== 'pending') return;
-        if (requestedAction === 'receive') receiveDemand();
+        const version = pendingVersion();
+        if (requestedAction === 'receive' && version?.type === '版本维护') receiveVersion(version.version);
+        else if (requestedAction === 'receive') receiveDemand();
         else rejectDemand();
       }, 80);
     }

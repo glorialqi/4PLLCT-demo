@@ -158,23 +158,23 @@
     return label ? label.textContent.trim().replace('*', '') : '此项';
   }
 
-  function validateRequired(scope) {
+  function validateRequired(scope, { showErrors = true } = {}) {
     if (typeof scope === 'string') scope = document.querySelector(scope);
-    if (!scope) return { valid: true, invalidCount: 0, firstInvalid: null };
+    if (!scope) return { valid: true, invalidCount: 0, firstInvalid: null, invalidLabels: [] };
     const invalid = [];
     scope.querySelectorAll('input, select, textarea').forEach((input) => {
       if (!input.required || input.disabled || input.readOnly || input.type === 'hidden') return;
       const value = (input.value || '').trim();
       if (!value) {
         const label = controlLabel(input);
-        setFieldState(input, 'invalid', (input.tagName === 'SELECT' ? '请选择' : '请填写') + label);
+        if (showErrors) setFieldState(input, 'invalid', (input.tagName === 'SELECT' ? '请选择' : '请填写') + label);
         invalid.push(input);
-      } else {
+      } else if (showErrors) {
         clearFieldState(input);
       }
     });
-    if (invalid[0]) invalid[0].focus();
-    return { valid: invalid.length === 0, invalidCount: invalid.length, firstInvalid: invalid[0] || null };
+    if (showErrors) invalid[0]?.focus();
+    return { valid: invalid.length === 0, invalidCount: invalid.length, firstInvalid: invalid[0] || null, invalidLabels: invalid.map(controlLabel) };
   }
 
   function setButtonLoading(button, loading, loadingLabel) {

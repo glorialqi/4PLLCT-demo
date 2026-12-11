@@ -44,6 +44,13 @@
     .detail-section-title svg { width: 11px; height: 11px; color: #64748b; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .detail-section-body { padding: 17px 16px 19px; }
     .form-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); column-gap: 22px; row-gap: 17px; }
+    .freight-settings { margin-bottom: 16px; }
+    .order-option-picker { position: fixed; inset: auto; margin: 0; padding: 8px; border: 1px solid var(--detail-line); border-radius: 6px; background: #fff; box-shadow: 0 8px 24px rgba(15,23,42,.14); }
+    .order-option-picker .control { width: 100%; }
+    .order-option-list { max-height: 182px; overflow: auto; margin-top: 4px; }
+    .order-option-list button { display: block; width: 100%; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--detail-ink); font: inherit; text-align: left; cursor: pointer; }
+    .order-option-list button:hover, .order-option-list button:focus-visible, .order-option-list button[data-current] { background: var(--ui-primary-soft, #eff6ff); color: var(--ui-primary, #2563eb); }
+    .order-option-list p { margin: 0; padding: 7px 8px; color: var(--ui-muted, #64748b); }
     .span-2 { grid-column: span 2; }
     .span-4 { grid-column: span 4; }
     .span-6 { grid-column: span 6; }
@@ -437,18 +444,15 @@
     .detail-section-title.section-toggle-title { padding:0; border:0; background:transparent; font:inherit; cursor:pointer; text-align:left; }
     .detail-section-title.section-toggle-title svg { transition:transform .16s ease; }
     .detail-section-title.section-toggle-title[aria-expanded="false"] svg { transform:rotate(-90deg); }
-    [id="organizationSection"], [id="basicInfoSection"], #orderRoutesSection, #costProfitSection, #contractSection, #systemInfoSection { scroll-margin-top:52px; }
+    [id="organizationSection"], [id="basicInfoSection"], #orderRoutesSection, #costProfitSection, #systemInfoSection { scroll-margin-top:52px; }
     .detail-more-menu { position:fixed; z-index:170; width:176px; max-height:320px; overflow:auto; padding:5px; border:1px solid #dbe3ee; border-radius:7px; background:#fff; box-shadow:0 14px 36px rgba(15,23,42,.18); }
     .detail-more-menu[hidden] { display:none; }
     .detail-more-menu .detail-btn { width:100%; height:31px; justify-content:flex-start; padding:0 10px; border:0; background:transparent; font-size:11px; text-align:left; }
     .detail-more-menu .detail-btn:hover { color:#2563eb; background:#f4f8ff; }
     .detail-more-menu .detail-btn.danger { color:#c62828; }
     .detail-more-empty { padding:10px; color:#94a3b8; text-align:center; font-size:11px; }
-    .contract-meta-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px 16px; }
-    .contract-party-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px 16px; margin-top:16px; }
     .contract-field { min-width:0; }
     .contract-field.ui-field { display:block; }
-    .contract-party-grid .contract-field.row-start { grid-column-start:1; }
     .contract-field label { display:flex; align-items:center; gap:4px; min-height:17px; margin-bottom:5px; color:#475569; font-size:11px; font-weight:500; }
     .contract-field label .required { font-size:11px; }
     .contract-value { width:100%; height:32px; padding:0 9px; border:1px solid #dfe5ed; border-radius:4px; color:#334155; background:#fff; font-size:12px; font-variant-numeric:tabular-nums; }
@@ -474,6 +478,7 @@
     .contract-upload-btn:hover { background:#f2f7ff; }
     .contract-upload-hint { margin-top:4px; color:#a8b2c0; font-size:10px; }
     @media (max-width:1180px) { .contract-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    html:not(.create-mode) #contractSettingsSection { display:none !important; }
     html:not(.detail-mode) .detail-only { display:none !important; }
     html.create-mode .detail-only { display:block !important; }
     html.create-mode .detail-view-switch-row { display:flex !important; }
@@ -488,22 +493,60 @@
     .contract-modal-close { width:28px; height:28px; display:grid; place-items:center; padding:0; border:1px solid #dfe4ec; border-radius:4px; color:#5b6778; background:#fff; cursor:pointer; }
     .contract-modal-close:hover { color:#334155; border-color:#bdc7d6; background:#f8fafc; }
     .contract-modal-body { overflow:auto; padding:18px; }
-    .contract-preview-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 18px; padding:16px; border:1px solid #e5eaf1; border-radius:4px; background:#fbfcfe; }
-    .contract-preview-field label { display:block; margin-bottom:4px; color:#64748b; font-size:11px; }
-    .contract-preview-field strong { display:block; overflow:hidden; color:#23344d; font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
-    .contract-preview-parties { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; }
-    .contract-preview-party { padding:14px 16px; border:1px solid #e5eaf1; border-radius:4px; }
-    .contract-preview-party h4 { margin:0 0 9px; color:#334155; font-size:12px; }
-    .contract-preview-party p { margin:4px 0; color:#5b6778; font-size:11px; line-height:1.55; }
-    .contract-preview-party p b { color:#334155; font-weight:600; }
+    .contract-information { display:grid; gap:18px; }
+    .contract-information-section { padding-top:14px; border-top:1px solid #e5eaf1; }
+    .contract-information-section h3 { margin:0 0 10px; color:#334155; font-size:12px; }
+    .contract-information-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 16px; margin:0; }
+    .contract-information-grid dt { margin-bottom:4px; color:#475569; font-size:11px; }
+    .contract-information-grid dd { margin:0; color:#23344d; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+    .contract-file-list { list-style:none; margin:0; padding:0; }
+    .contract-file-list li { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:8px 10px; border:1px solid #e5eaf1; border-radius:4px; background:#f8fafc; color:#334155; font-size:12px; overflow-wrap:anywhere; }
+    .contract-file-list li + li { margin-top:6px; }
+    .contract-file-name { display:flex; flex:1; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; }
+    .contract-file-actions { display:flex; gap:6px; margin-left:auto; }
+    .contract-file-size, .contract-files-empty { color:#5b6778; }
+    .contract-files-empty { margin:0; font-size:12px; }
+    .contract-approval-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; color:#334155; font-size:12px; font-weight:600; }
+    .contract-approval-heading h3 { margin:0; }
+    .contract-approval-tabs { display:flex; justify-content:center; gap:10px; margin-top:8px; }
+    .contract-approval-tabs [role="tab"] { min-height:36px; padding:0 12px; color:#475569; border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; font-size:12px; cursor:pointer; }
+    .contract-approval-tabs [aria-selected="true"] { color:#2563eb; border-bottom-color:#2563eb; font-weight:600; }
+    .contract-approval-table-wrap { min-height:126px; max-height:200px; overflow:auto; border:1px solid #dce3ed; border-radius:4px; }
+    .contract-approval-table { width:100%; min-width:510px; border-collapse:collapse; color:#334155; font-size:12px; text-align:left; }
+    .contract-approval-table th, .contract-approval-table td { padding:8px 10px; border-bottom:1px solid #eef1f5; vertical-align:top; overflow-wrap:anywhere; }
+    .contract-approval-table th { position:sticky; top:0; color:#334155; background:#f8fafc; font-weight:600; }
+    .contract-approval-table th:nth-child(-n+4) { width:15%; }
+    .contract-approval-table th:nth-child(5) { width:23%; }
+    .contract-approval-table th + th, .contract-approval-table td + td { border-left:1px solid #eef1f5; }
+    .contract-approval-table td.contract-approval-empty { color:#5b6778; text-align:center; padding:22px 10px; }
+    .contract-approval-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:12px; border:1px solid #dce3ed; border-radius:4px; }
+    .contract-approval-detail > div { min-width:0; min-height:106px; max-height:200px; overflow:auto; padding:10px; color:#334155; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+    .contract-approval-detail > div + div { border-left:1px solid #dce3ed; }
+    .contract-approval-detail h4 { margin:0 0 6px; color:#334155; font-size:12px; }
+    .contract-approval-history-title { display:flex; align-items:center; justify-content:center; gap:8px; }
+    .contract-approval-history-title::before, .contract-approval-history-title::after { content:''; width:28px; border-top:1px dashed #cbd5e1; }
+    .contract-approval-content { margin:0; }
+    .contract-approval-content div { display:flex; gap:6px; }
+    .contract-approval-content dt { flex-shrink:0; font-weight:600; }
+    .contract-approval-content dd { margin:0; }
+    .contract-approval-log { list-style:none; margin:0; padding:0; }
+    .contract-approval-log li + li { margin-top:6px; }
+    .contract-generation-fields { gap:12px 14px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .contract-generation-fields .contract-field[hidden] { display:none; }
+    .contract-generation-fields :is(select,input)[disabled] { background:#f5f7fa; color:#526176; }
+    .contract-generation-fields input[type="file"] { padding:5px; }
+    .contract-generation-group { display:grid; gap:14px; }
+    .contract-generation-group[hidden] { display:none; }
+    .contract-dialog-copy { margin:0; color:#334155; font-size:13px; line-height:1.6; }
+    @media (max-width:700px) { .contract-information-grid, .contract-generation-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .contract-modal-foot { display:flex; justify-content:flex-end; padding:12px 18px; border-top:1px solid #eef1f5; background:#fafbfc; }
     .contract-modal-open { overflow:hidden; }
+    dialog.contract-modal:not([open]) { display:none; }
+    dialog.contract-modal { padding:0; width:min(460px,calc(100vw - 48px)); }
+    dialog.contract-modal::backdrop { background:rgba(15,23,42,.42); }
     @media(max-width:1320px) {
-      .contract-meta-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-      .contract-party-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
     @media(max-width:880px) {
-      .contract-meta-grid, .contract-party-grid, .contract-preview-grid, .contract-preview-parties { grid-template-columns:1fr; }
     }
       /* ===== 线路商品行复制 / 关联商品弹窗（分组列表） ===== */
     .order-route-row-action { height:24px; padding:0 8px; margin-right:6px; border:1px solid #cfe0f6; border-radius:4px; background:#f4f9ff; color:#1d4ed8; font-size:10px; cursor:pointer; }
@@ -748,6 +791,38 @@
     .service-product-list-wrap { max-height:220px; overflow:auto; }
     .order-product-table .service-product-inline-input { width:100%; height:30px; padding:0 9px; border:1px solid #d9e0ea; border-radius:5px; color:#334155; background:#fff; font-size:12px; }
     .order-product-table .service-product-inline-input[readonly] { color:#64748b; background:#f4f6f8; cursor:default; }
+    .service-product-table-inline:has(.service-quantity-hint) th[data-product-column="standardQty"] { width:148px; }
+    .service-quantity-with-hint {
+      box-sizing:border-box;
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      gap:4px;
+      height:var(--ui-control-height);
+      padding-inline-end:8px;
+      border:1px solid #d9e1ec;
+      border-radius:var(--ui-radius-md);
+      background:var(--ui-surface);
+    }
+    #orderRoutesSection .service-quantity-with-hint .control {
+      min-width:0;
+      height:100% !important;
+      border:0 !important;
+      background:transparent !important;
+      outline:none !important;
+      box-shadow:none !important;
+    }
+    .service-quantity-with-hint:focus-within {
+      outline:2px solid var(--ui-focus, #2563eb);
+      outline-offset:1px;
+    }
+    .service-quantity-with-hint:has(.control.is-invalid) { border-color:var(--ui-danger, #c62828); }
+    .service-quantity-hint {
+      color:var(--ui-muted);
+      font-size:11px;
+      font-variant-numeric:tabular-nums;
+      white-space:nowrap;
+    }
     .order-product-table .control[readonly],
     .order-product-table select.control:disabled { background:#f4f6f8 !important; color:#64748b !important; border-color:#e2e7ef !important; opacity:1 !important; cursor:default; }
     body[data-order-readonly="true"] [data-order-product-picker],
@@ -864,7 +939,7 @@
     .actual-fee-link { color:#2563eb; font-weight:600; text-decoration:none; }
     .actual-fee-link:hover { text-decoration:underline; text-underline-offset:2px; }
   </style></head>
-<body class="customer-workbench">
+<body class="customer-workbench" data-order-no="CO-20261026-001">
   <svg class="svg-sprite" aria-hidden="true">
     <symbol id="p-logo" viewBox="0 0 24 24"><path d="m12 2.7 8 4.2v9.8l-8 4.6-8-4.6V6.9l8-4.2Z"/><path d="m4.4 7 7.6 4 7.6-4M12 11v9.7"/></symbol>
     <symbol id="p-order" viewBox="0 0 24 24"><path d="M7 4.5h10a2 2 0 0 1 2 2v13H5v-13a2 2 0 0 1 2-2Z"/><path d="M9 4V2.8h6V4M8.5 9h7M8.5 13h7M8.5 17h4"/></symbol>
@@ -925,7 +1000,7 @@
       <div data-ui-form-alert hidden></div>
         <div class="page-head" id="orderPageHead">
           <div class="page-title-group">
-            <div class="page-title">客户订单新增<span class="new-version-badge" id="orderNewVersionBadge" hidden></span><span class="page-title-status order-status-chip" id="orderTitleStatusField" data-status="创建">创建</span><span class="page-title-status order-status-chip" id="orderTitleConfirmationStatusField" data-order-confirmation-status-field data-status="未确认">未确认</span><span class="page-title-order-number" id="orderOverviewNumber" hidden></span><svg><use href="#p-link"/></svg></div>
+            <div class="page-title">客户订单新增<span class="new-version-badge" id="orderNewVersionBadge" hidden></span><span class="page-title-status order-status-chip" id="orderTitleStatusField" data-status="创建">创建</span><span class="page-title-status order-status-chip" id="orderTitleConfirmationStatusField" data-order-confirmation-status-field data-status="未确认" aria-label="客户协同状态：未确认">客户协同状态：未确认</span><span class="page-title-order-number" id="orderOverviewNumber" hidden></span><svg><use href="#p-link"/></svg></div>
           </div>
 
           <div class="page-head-spacer"></div>
@@ -937,12 +1012,14 @@
               <button class="detail-btn outline-primary" id="submitOrderBtn" type="button">提交</button>
               <button class="detail-btn outline-primary" id="submitFillLogisticsBtn" type="button">提交并填写物流需求</button>
               <button class="detail-btn outline-primary" id="submitAutoTaskBtn" type="button">提交并自动生成任务</button>
-              <button class="detail-btn outline-primary" id="viewContractBtn" type="button">查看合同</button>
+              <button class="detail-btn" id="viewContractInfoBtn" type="button" aria-haspopup="dialog" aria-controls="contractDialog" hidden>合同及审批进度</button>
               <button class="detail-btn" id="attachmentBtn" type="button">附件</button>
               <button class="detail-btn outline-primary" id="fillLogisticsDemandBtn" type="button" hidden>填写物流需求</button>
               <button class="detail-btn outline-primary" id="startLogisticsArrangementBtn" type="button" hidden>发起物流安排</button>
+              <button class="detail-btn" id="maintainOrderVersionBtn" type="button" hidden>版本维护</button>
               <button class="detail-btn" id="historyVersionBtn" type="button">历史版本</button>
               <button class="detail-btn" id="approvalProgressBtn" type="button">审批进度</button>
+              <button class="detail-btn" id="withdrawOrderReviewBtn" type="button" hidden>撤销审批</button>
               <button class="detail-btn primary" id="completeOrderBtn" type="button" hidden>完结</button>
               <button class="detail-btn danger" id="deleteOrderBtn" type="button" hidden>删除订单</button>
               <button class="detail-btn danger" id="cancelOrderBtn" type="button" hidden>取消订单</button>
@@ -950,8 +1027,9 @@
               <button class="detail-btn" id="cancelCompleteBtn" type="button" hidden>取消完结</button>
               <button class="detail-btn primary" id="generateCrmContractBtn" type="button" hidden>发起CRM合同</button>
               <button class="detail-btn primary" id="initiateSignBtn" type="button" hidden>发起签署</button>
-              <button class="detail-btn" id="withdrawSignBtn" type="button" hidden>撤销签署（E建签签约）</button>
-              <button class="detail-btn primary" id="reclaimOriginalBtn" type="button" hidden>正本回收（线下签约）</button>
+              <button class="detail-btn" id="withdrawSignBtn" type="button" hidden>撤销签署</button>
+              <button class="detail-btn" id="downloadContractAttachmentsBtn" type="button" hidden>合同附件下载</button>
+              <button class="detail-btn primary" id="reclaimOriginalBtn" type="button" aria-haspopup="dialog" aria-controls="reclaimContractDialog" hidden>正本回收</button>
               <button class="detail-btn primary" id="submitFlowBtn" type="button" hidden>提交并发起物流委托</button>
               <button class="detail-btn" id="viewLogisticsPlanBtn" type="button" hidden>查看物流安排</button>
             </div>
@@ -983,9 +1061,9 @@
           <div class="detail-section-head"><div class="detail-section-title" id="basic-title"><svg><use href="#p-down"/></svg>基础信息</div></div>
           <div class="detail-section-body">
             <div class="form-grid">
-              <div class="field"><div class="field-label">客户订单编号</div><input class="control" autocomplete="off" value="CO-20261026-001" readonly aria-label="客户订单编号"></div>
               <div class="field"><div class="field-label">客户<span class="required">*</span></div><input class="control" autocomplete="off" value="厦门建发新能源物流有限公司" aria-label="客户"></div>
               <div class="field"><div class="field-label">客户结算抬头<span class="required">*</span></div><input class="control" autocomplete="off" value="厦门建发新能源物流有限公司" aria-label="客户结算抬头"></div>
+              <div class="field"><label class="field-label" for="orderOurCompany">我方公司</label><select class="control" id="orderOurCompany" aria-label="我方公司" data-order-searchable data-order-company-options data-order-extra-field><option value="">请选择或搜索</option></select></div>
               <div class="field"><div class="field-label">客户类型<span class="required">*</span></div><select class="control" id="customerTypeSelect" aria-label="客户类型"><option>外部客户</option><option selected>内部客户</option><option>同行客户</option></select></div>
               <div class="field" id="innerCustomerOrgField">
                 <div class="field-label">内部客户所属经营单位<span class="required">*</span></div>
@@ -1135,6 +1213,14 @@
         <section class="detail-section" id="costProfitSection" data-collapsible-section aria-labelledby="cost-profit-title">
           <div class="detail-section-head"><div class="detail-section-title" id="cost-profit-title"><svg><use href="#p-down"/></svg>费用与利润</div></div>
           <div class="detail-section-body">
+            <div class="form-grid freight-settings">
+              <div class="field"><label class="field-label" for="freightPayer">运费支付方式</label><select class="control" id="freightPayer" aria-label="运费支付方式" data-order-extra-field><option value="">请选择</option><option selected>托运方支付</option><option>收货方支付</option></select></div>
+              <div class="field"><label class="field-label" for="freightPaidByUs">是否由我司支付运费<span class="required">*</span></label><select class="control" id="freightPaidByUs" aria-label="是否由我司支付运费" data-order-extra-field required><option value="">请选择</option><option selected>是</option><option>否</option></select></div>
+              <div class="field"><label class="field-label" for="freightPaymentMethod">付款方式</label><select class="control" id="freightPaymentMethod" aria-label="付款方式" data-order-extra-field><option value="">请选择</option><option>我司自结</option><option>代收代付</option></select></div>
+              <div class="field"><label class="field-label" for="freightInvoiceTitle">开票抬头<span class="required">*</span></label><select class="control" id="freightInvoiceTitle" aria-label="开票抬头" data-order-company-options data-order-extra-field required><option value="">请选择</option></select></div>
+              <div class="field"><label class="field-label" for="freightTerms">运费条款</label><select class="control" id="freightTerms" aria-label="运费条款" data-order-extra-field><option value="">请选择</option><option>FO</option><option>FI</option><option>FIO</option><option>FILO</option><option>LINER TERMS</option><option>LO</option></select></div>
+              <div class="field"><label class="field-label" for="freightCreditDays">运费账期（天）</label><input class="control" id="freightCreditDays" type="number" min="0" step="1" placeholder="请输入" aria-label="运费账期（天）" data-order-extra-field></div>
+            </div>
             <div class="cost-profit-tabs" role="tablist" aria-label="费用与利润视图">
               <button class="cost-profit-tab active" id="orderEstimateTab" type="button" role="tab" aria-controls="orderEstimatePanel" aria-selected="true" data-cost-tab="estimate">预估费用</button>
               <button class="cost-profit-tab" id="orderActualTab" type="button" role="tab" aria-controls="orderActualPanel" aria-selected="false" tabindex="-1" data-cost-tab="actual">实际费用</button>
@@ -1159,7 +1245,7 @@
             </div>
           </div>
         </section>
-        <section class="detail-section detail-only" id="contractSection" data-collapsible-section aria-labelledby="contract-title">
+        <section class="detail-section" id="contractSettingsSection" data-collapsible-section aria-labelledby="contract-title">
           <div class="detail-section-head">
             <div class="detail-section-title" id="contract-title"><svg><use href="#p-down"/></svg>合同信息</div>
             <div class="page-head-spacer"></div>
@@ -1173,11 +1259,6 @@
                 <div class="contract-field"><label for="contractCreateFlag">是否创建合同</label>
                   <select class="contract-value" id="contractCreateFlag" data-contract-setting="createContract" aria-label="是否创建合同">
                     <option value="y" selected>是</option><option value="n">否</option>
-                  </select>
-                </div>
-                <div class="contract-field" data-contract-when="create"><label for="contractTemplateSource">合同范本来源</label>
-                  <select class="contract-value" id="contractTemplateSource" data-contract-setting="templateSource" aria-label="合同范本来源">
-                    <option value="客户">客户</option><option value="我司" selected>我司</option>
                   </select>
                 </div>
                 <div class="contract-field" data-contract-when="create"><label for="contractBodyType">合同正文类型</label>
@@ -1241,7 +1322,7 @@
             <div class="contract-subblock" data-contract-when="elb">
               <div class="contract-subblock-head">我司签约设置</div>
               <div class="contract-grid">
-                <div class="contract-field"><label for="contractOurCompany">我司签约公司</label><input class="contract-value is-readonly" id="contractOurCompany" readonly value="厦门建发供应链物流科技有限公司" aria-label="我司签约公司"></div>
+                <div class="contract-field"><label for="contractOurCompany">我司签约公司</label><input class="contract-value is-readonly" id="contractOurCompany" readonly value="厦门建发供应链物流科技有限公司" data-contract-setting="ourCompany" aria-label="我司签约公司"></div>
                 <div class="contract-field"><label for="contractSupplierSealName">印章名称（供应商）</label>
                   <select class="contract-value" id="contractSupplierSealName" data-contract-setting="supplierSealName" aria-label="印章名称（供应商）">
                     <option value="contract">青岛中远海运物流有限公司合同专用章</option>
@@ -1274,12 +1355,12 @@
               <div class="field"><div class="field-label">修改时间</div><input class="control" value="2026-11-01 14:30" readonly aria-label="修改时间"></div>
               <div class="field"><div class="field-label">版本号</div><input class="control" value="1.0" readonly aria-label="版本号"></div>
               <div class="field"><div class="field-label">当前版本生效时间</div><input class="control" value="2026-11-01 14:30" readonly aria-label="当前版本生效时间"></div>
-              <div class="field"><div class="field-label">订单创建方式</div><select class="control" disabled aria-label="订单创建方式"><option>手动创建</option><option selected>客户需求单</option><option>外系统接入</option></select></div>
+              <div class="field"><div class="field-label">订单创建类型</div><select class="control" disabled aria-label="订单创建类型"><option>手动创建</option><option value="客户需求单" selected>租船订舱单</option><option>SSP</option></select></div>
               <div class="field"><div class="field-label">创建来源单号</div><input class="control" value="SR202610280018(V1.0)" readonly aria-label="创建来源单号"></div>
-              <div class="field"><div class="field-label">来源类型</div><select class="control" disabled aria-label="来源类型"><option selected>新建</option><option>复制</option><option>手动版本维护</option><option>客户需求单版本变更</option><option>外系统版本同步</option></select></div>
+              <div class="field"><div class="field-label">来源类型</div><select class="control" disabled aria-label="来源类型"><option>手动创建</option><option selected>客户需求单</option><option>SSP</option></select></div>
               <div class="field"><div class="field-label">来源单号</div><input class="control" value="SR202610280018(V1.0)" readonly aria-label="来源单号"></div>
-              <div class="field"><div class="field-label">确认人</div><input class="control" value="" readonly aria-label="确认人"></div>
-              <div class="field"><div class="field-label">确认时间</div><input class="control" value="" readonly aria-label="确认时间"></div>
+              <div class="field" hidden><div class="field-label">确认人</div><input class="control" value="" readonly aria-label="确认人"></div>
+              <div class="field" hidden><div class="field-label">确认时间</div><input class="control" value="" readonly aria-label="确认时间"></div>
             </div>
           </div>
         </section>
@@ -1460,34 +1541,51 @@
     <section class="contract-modal" role="dialog" aria-modal="true" aria-labelledby="contractDialogTitle" tabindex="-1">
       <div class="contract-modal-head">
         <div>
-          <div class="contract-modal-title" id="contractDialogTitle">合同详情</div>
-          <div class="contract-modal-subtitle" data-contract-preview="no">CON2026103000247 · V1.0</div>
+          <div class="contract-modal-title" id="contractDialogTitle">合同及审批进度</div>
         </div>
-        <button class="contract-modal-close" id="contractDialogClose" type="button" title="关闭合同详情" aria-label="关闭合同详情">✕</button>
+        <button class="contract-modal-close" id="contractDialogClose" type="button" aria-label="关闭合同及审批进度">✕</button>
       </div>
-      <div class="contract-modal-body">
-        <div class="contract-preview-grid">
-          <div class="contract-preview-field"><label>合同状态</label><strong data-contract-preview="status">待签约</strong></div>
-          <div class="contract-preview-field"><label>签约方式</label><strong data-contract-preview="signMethod">线下签约</strong></div>
-          <div class="contract-preview-field"><label>签约模式</label><strong data-contract-preview="signMode">物流平台公司签约</strong></div>
-          <div class="contract-preview-field"><label>物流平台公司</label><strong data-contract-preview="platformCompany">厦门建发供应链物流科技有限公司</strong></div>
-        </div>
-        <div class="contract-preview-parties">
-          <div class="contract-preview-party">
-            <h4>委托方</h4>
-            <p><b>联系人：</b><span data-contract-preview="principalName">梁露</span></p>
-            <p><b>联系方式：</b><span data-contract-preview="principalPhone">0592-259-2236</span></p>
-            <p><b>邮寄地址：</b><span data-contract-preview="principalAddress">中国厦门市环岛东路1699号建发国际大厦27楼</span></p>
-            <p><b>邮箱：</b><span data-contract-preview="principalEmail">lianglu@endlogistics.com</span></p>
+      <div class="contract-modal-body contract-information">
+        <dl class="contract-information-grid">
+          <div><dt>客户订单号</dt><dd id="contractInfoOrderNo">—</dd></div>
+          <div><dt>CRM合同号</dt><dd id="contractInfoNo">—</dd></div>
+          <div><dt>合同版本</dt><dd id="contractInfoVersion">—</dd></div>
+          <div><dt>合同状态</dt><dd id="contractInfoStatus">—</dd></div>
+        </dl>
+        <div class="contract-information" id="contractInfoSettings"></div>
+        <section class="contract-information-section" aria-labelledby="contractInfoAttachmentsTitle">
+          <h3 id="contractInfoAttachmentsTitle">合同附件</h3>
+          <ul class="contract-file-list" id="contractInfoAttachments" hidden></ul>
+          <p class="contract-files-empty" id="contractInfoAttachmentsEmpty">暂无合同附件</p>
+        </section>
+        <section class="contract-information-section" aria-labelledby="contractApprovalTitle">
+          <div class="contract-approval-heading">
+            <h3 id="contractApprovalTitle">审批信息</h3>
+            <span>审批单据号 <span id="contractApprovalNumber">—</span></span>
           </div>
-          <div class="contract-preview-party">
-            <h4>受托方</h4>
-            <p><b>联系人：</b><span data-contract-preview="counterpartyName">王保君</span></p>
-            <p><b>联系方式：</b><span data-contract-preview="counterpartyPhone">15064886112</span></p>
-            <p><b>邮寄地址：</b><span data-contract-preview="counterpartyAddress">亚洲/中国/山东省/青岛市/黄岛区 山东省青岛市黄岛区</span></p>
-            <p><b>邮箱：</b><span data-contract-preview="counterpartyEmail">Richlay@zg-express.com</span></p>
+          <div class="contract-approval-tabs" role="tablist" aria-label="合同审批类型">
+            <button type="button" role="tab" id="contractIssueTab" aria-selected="true" aria-controls="contractIssueApproval">发起合同</button>
+            <button type="button" role="tab" id="contractVoidTab" aria-selected="false" aria-controls="contractVoidApproval" tabindex="-1">合同作废</button>
           </div>
-        </div>
+          <div class="contract-approval-panel" id="contractIssueApproval" role="tabpanel" aria-labelledby="contractIssueTab"></div>
+          <div class="contract-approval-panel" id="contractVoidApproval" role="tabpanel" aria-labelledby="contractVoidTab" hidden></div>
+        </section>
+        <section class="contract-information-section" aria-labelledby="contractSigningTitle">
+          <h3 id="contractSigningTitle">签署进度</h3>
+          <dl class="contract-information-grid">
+            <div><dt>签署状态</dt><dd id="contractInfoSigningStatus">—</dd></div>
+            <div><dt>客户签署</dt><dd id="contractInfoCustomerSigning">—</dd></div>
+            <div><dt>正本回收</dt><dd id="contractInfoReclaimStatus">—</dd></div>
+          </dl>
+        </section>
+        <section class="contract-information-section" aria-labelledby="contractSyncTitle">
+          <h3 id="contractSyncTitle">同步信息</h3>
+          <dl class="contract-information-grid">
+            <div><dt>同步结果</dt><dd id="contractInfoSyncResult">—</dd></div>
+            <div><dt>失败原因</dt><dd id="contractInfoSyncError">—</dd></div>
+            <div><dt>同步时间</dt><dd id="contractInfoSyncTime">—</dd></div>
+          </dl>
+        </section>
       </div>
       <div class="contract-modal-foot"><button class="detail-btn" id="contractDialogDone" type="button">关闭</button></div>
     </section>
@@ -1502,22 +1600,68 @@
         </div>
         <button class="contract-modal-close" id="generateContractDialogClose" type="button" title="关闭合同签约确认单" aria-label="关闭合同签约确认单">✕</button>
       </div>
-      <div class="contract-modal-body">
-        <div class="contract-preview-grid">
-          <div class="contract-preview-field"><label>是否生成CRM合同</label><strong id="generateContractIsCreate">是</strong></div>
-          <div class="contract-preview-field"><label>合同正文类型</label><strong id="generateContractBodyType">系统自动生成</strong></div>
-          <div class="contract-preview-field"><label>签约方式</label><strong id="generateContractSignMethod">E建签签约</strong></div>
-          <div class="contract-preview-field"><label>审批通过后自动正本回收</label><strong id="generateContractReclaim">是</strong></div>
+      <form class="contract-modal-body contract-generation-group" id="generateContractForm" novalidate>
+        <div data-ui-form-alert hidden></div>
+        <div class="contract-grid contract-generation-fields">
+          <div class="contract-field ui-field"><label for="generateContractCreateFlag">是否创建合同<span class="required">*</span></label><select class="contract-value" id="generateContractCreateFlag" name="createContract" required><option value="y">是</option><option value="n">否</option></select></div>
+          <div class="contract-field ui-field" data-generate-when="creating"><label for="generateContractBodyTypeInput">合同正文类型<span class="required">*</span></label><select class="contract-value" id="generateContractBodyTypeInput" name="bodyType" required><option value="system_auto_generate">系统自动生成</option><option value="manual_upload">手动上传</option></select></div>
+          <div class="contract-field ui-field" data-generate-when="creating"><label for="generateContractSignMethodInput">签约方式<span class="required">*</span></label><select class="contract-value" id="generateContractSignMethodInput" name="signMethod" required><option value="elb">E建签签约</option><option value="offline">线下签约</option></select></div>
+          <div class="contract-field ui-field" data-generate-when="offline"><label for="generateContractSignDate">签约日期<span class="required" id="generateContractSignDateRequired">*</span></label><input class="contract-value" id="generateContractSignDate" name="signDateTop" type="date"></div>
+          <div class="contract-field ui-field" data-generate-when="offlineManual"><label for="generateContractReclaimInput">审批通过后自动执行正本回收<span class="required">*</span></label><select class="contract-value" id="generateContractReclaimInput" name="reclaim" required><option value="y">是</option><option value="n">否</option></select></div>
         </div>
-        <div class="contract-preview-parties">
-          <div class="contract-preview-party"><h4>我方</h4><p><b>联系人：</b><span id="generateContractPrincipalName">—</span></p></div>
-          <div class="contract-preview-party"><h4>客户</h4><p><b>联系人：</b><span id="generateContractCounterpartyName">—</span></p></div>
+        <div class="contract-generation-group" id="generateContractDependent">
+          <section class="contract-information-section">
+            <h3>我方联系信息</h3>
+            <div class="contract-grid contract-generation-fields">
+              <div class="contract-field ui-field"><label for="generateContractPrincipalName">我方联系人<span class="required">*</span></label><input class="contract-value" id="generateContractPrincipalName" name="principalName" list="generateContractContactOptions" autocomplete="off" required><datalist id="generateContractContactOptions"></datalist></div>
+              <div class="contract-field ui-field"><label for="generateContractPrincipalPhone">我方联系方式<span class="required">*</span></label><input class="contract-value" id="generateContractPrincipalPhone" name="principalPhone" type="tel" required></div>
+              <div class="contract-field ui-field"><label for="generateContractPrincipalAddress">我方邮寄地址<span class="required">*</span></label><input class="contract-value" id="generateContractPrincipalAddress" name="principalAddress" required></div>
+              <div class="contract-field ui-field"><label for="generateContractPrincipalEmail">我方邮箱</label><input class="contract-value" id="generateContractPrincipalEmail" name="principalEmail" type="email"></div>
+            </div>
+          </section>
+          <section class="contract-information-section">
+            <h3>司法管辖</h3>
+            <div class="contract-grid contract-generation-fields">
+              <div class="contract-field ui-field"><label for="generateContractJurisdiction">司法管辖<span class="required">*</span></label><select class="contract-value" id="generateContractJurisdiction" name="jurisdiction" required><option>法院</option><option>商事仲裁</option><option>原告所在地法院</option><option>被告所在地法院</option></select></div>
+              <div class="contract-field ui-field" data-generate-when="court"><label for="generateContractCourt">法院/商事仲裁<span class="required">*</span></label><input class="contract-value" id="generateContractCourt" name="court" list="generateContractCourtOptions" autocomplete="off" required><datalist id="generateContractCourtOptions"></datalist></div>
+            </div>
+          </section>
+          <section class="contract-information-section" data-generate-when="manual">
+            <h3>合同附件</h3>
+            <div class="contract-grid contract-generation-fields">
+              <div class="contract-field ui-field"><label for="generateContractFile" id="generateContractFileLabel">合同附件上传</label><input class="contract-value" id="generateContractFile" name="attachment" type="file" accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.xlsx,.xls"></div>
+            </div>
+          </section>
+          <section class="contract-information-section" data-generate-when="elb">
+            <h3>我司签约设置</h3>
+            <div class="contract-grid contract-generation-fields">
+              <div class="contract-field"><label for="generateContractCompany">我司签约公司</label><input class="contract-value" id="generateContractCompany" name="ourCompany" readonly></div>
+              <div class="contract-field ui-field"><label for="generateContractSeal">印章名称（供应商）<span class="required">*</span></label><select class="contract-value" id="generateContractSeal" name="supplierSealName" required><option value="">请选择</option><option value="contract">合同专用章</option><option value="official">公章</option></select></div>
+              <div class="contract-field ui-field"><label for="generateContractSigner">签约授权人<span class="required">*</span></label><select class="contract-value" id="generateContractSigner" name="ourSigner" required><option value="">请选择</option></select></div>
+              <div class="contract-field ui-field"><label for="generateContractNeedKey">是否指定盖章关键字<span class="required">*</span></label><select class="contract-value" id="generateContractNeedKey" name="supplierNeedKey" required><option value="y">是</option><option value="n">否</option></select></div>
+            </div>
+          </section>
         </div>
-        <p id="generateContractHint" style="margin:12px 0 0;color:#64748b;font-size:11px">以上信息由客户订单合同信息区自动带出，可返回订单修改后重新生成。</p>
-      </div>
-      <div class="contract-modal-foot"><button class="detail-btn" id="generateContractDialogCancel" type="button">取消</button><button class="detail-btn primary" id="generateContractDialogConfirm" type="button">确认生成</button></div>
+      </form>
+      <div class="contract-modal-foot"><button class="detail-btn" id="generateContractDialogCancel" type="button">取消</button><button class="detail-btn primary" id="generateContractDialogConfirm" type="submit" form="generateContractForm">确认</button></div>
     </section>
   </div>
+
+  <dialog class="contract-modal" id="reclaimContractDialog" aria-labelledby="reclaimContractTitle">
+    <form method="dialog">
+      <div class="contract-modal-head"><div class="contract-modal-title" id="reclaimContractTitle">正本回收</div><button class="contract-modal-close" value="cancel" aria-label="关闭正本回收">✕</button></div>
+      <div class="contract-modal-body"><p class="contract-dialog-copy" id="reclaimContractSummary"></p><p class="contract-dialog-copy">确认当前合同版本的正本已回收？</p></div>
+      <div class="contract-modal-foot"><button class="detail-btn" value="cancel">取消</button><button class="detail-btn primary" value="confirm">确认回收</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="contract-modal" id="contractSignDialog" aria-labelledby="contractSignTitle">
+    <form method="dialog">
+      <div class="contract-modal-head"><div class="contract-modal-title" id="contractSignTitle">客户签署</div><button class="contract-modal-close" value="cancel" aria-label="关闭客户签署">✕</button></div>
+      <div class="contract-modal-body"><p class="contract-dialog-copy" id="contractSignSummary"></p><p class="contract-dialog-copy" id="contractSignInstructions"></p></div>
+      <div class="contract-modal-foot"><button class="detail-btn" value="cancel">取消</button><button class="detail-btn primary" value="confirm">发起签署</button></div>
+    </form>
+  </dialog>
 
   <div class="detail-more-menu" id="detailMoreMenu" role="menu" aria-label="更多订单操作" hidden></div>
 
@@ -1634,40 +1778,37 @@
     </aside>
   </div>
 
-  <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('maintenance') !== '1') return;
-      try {
-        const raw = sessionStorage.getItem('ct:customerOrderVersionDraft');
-        if (!raw) return;
-        const snapshot = JSON.parse(raw);
-        snapshot.fields = snapshot.fields || {};
-        snapshot.fields['运输线路数据'] = snapshot.routesData || '{}';
-        window.__restoredOrderDraft = snapshot;
-        window.__versionMaintenanceSnapshot = snapshot;
-      } catch (error) {}
-    })();
-  </script>
-  <script src="../assets/prototype-data.js?v=20261202a"></script>
-  <script src="../assets/customer-order-logistics.js?v=20261201a"></script>
-  <script src="../assets/customer-order-new-version.js"></script>
+  <script src="../assets/customer-demand-data.js?v=20261208c"></script>
+  <script src="../assets/prototype-data.js?v=20261211a"></script>
+  <script src="../assets/customer-order-versions.js?v=20261211c"></script>
+  <script src="../assets/customer-order-logistics.js?v=20261203"></script>
+  <script src="../assets/customer-order-new-version.js?v=20261211a"></script>
   <script>
     (() => {
+      if (document.documentElement.classList.contains('detail-mode')) {
+        const settings = document.getElementById('contractSettingsSection');
+        settings.hidden = true;
+        settings.removeAttribute('data-collapsible-section');
+        document.getElementById('orderDetailForm').append(settings);
+      }
       const backToListBtn = document.getElementById('backToListBtn');
       if (backToListBtn) {
         backToListBtn.addEventListener('click', () => {
           const params = new URLSearchParams(window.location.search);
           const from = params.get('from') || '';
           const cameFromList = from === 'customer-order-list' || document.referrer.includes('customer-order-list-prototype.html');
-          const cameFromTracking = from === 'customer-order-tracking' || document.referrer.includes('customer-order-tracking.html');
-          if ((cameFromList || cameFromTracking) && window.history.length > 1) {
+          const cameFromTracking = from === 'customer-order-tracking' || new URLSearchParams(new URL(document.referrer || location.href).search).get('view') === 'tracking';
+          const cameFromDemand = from === 'customer-demand-list-prototype.html' || from === 'customer-demand-detail-v3-prototype.html';
+          if ((cameFromList || cameFromTracking || cameFromDemand) && window.history.length > 1) {
             window.history.back();
             return;
           }
           const embedded = window.self !== window.top || params.get('embed') === '1';
-          const target = cameFromTracking ? 'customer-order-tracking.html' : 'customer-order-list-prototype.html';
-          window.location.href = target + (embedded ? '?embed=1' : '');
+          const target = new URL(cameFromDemand ? from : 'customer-order-list-prototype.html', location.href);
+          if (from === 'customer-demand-detail-v3-prototype.html') target.searchParams.set('no', params.get('demandNo') || '');
+          if (cameFromTracking) target.searchParams.set('view', 'tracking');
+          if (embedded) target.searchParams.set('embed', '1');
+          window.location.href = target.href;
         });
       }
       document.querySelectorAll('[data-toast]').forEach((button) => {
@@ -1676,9 +1817,10 @@
     })();
   </script>
   <script src="../assets/ui-state.js"></script>
-  <script src="../assets/external-actions.js"></script>
-  <script src="../assets/customer-order-detail.js?v=20261202a"></script>
-  <script src="../assets/customer-order-contract-link.js?v=20261201d"></script>
+  <script src="../assets/external-actions.js?v=20261211c"></script>
+  <script src="../assets/customer-order-searchable-select.js?v=20261210c"></script>
+  <script src="../assets/customer-order-detail.js?v=20261211e"></script>
+  <script src="../assets/customer-order-contract-link.js?v=20261211c"></script>
   <script src="../assets/customer-order-feedback.js?v=20261202d"></script>
   <script>
     (() => {
@@ -1711,10 +1853,16 @@
         fulfillment: ['fillLogisticsDemandBtn', 'startLogisticsArrangementBtn', 'completeOrderBtn'],
         completed: ['cancelCompleteBtn']
       };
-      const commonOrderMenu = ['historyVersionBtn', 'viewContractBtn', 'approvalProgressBtn'];
+      const commonOrderMenu = ['historyVersionBtn', 'approvalProgressBtn'];
       const fulfillmentMenu = ['viewLogisticsPlanBtn', ...commonOrderMenu, 'cancelOrderBtn'];
       const moreMenuHost = document.getElementById('detailMoreMenu');
       const moreToggle = document.getElementById('detailMoreToggle');
+      const versions = window.CustomerOrderVersions;
+      const detailRecord = () => window.OrderDetailPage?.record;
+      const isHistorical = () => Boolean(window.OrderDetailPage?.historical);
+      const isModification = () => Boolean(window.OrderDetailPage?.editingVersion);
+      const pendingOrder = () => versions.locked(detailRecord()?.no);
+      const currentOrderNo = () => window.__customerOrderFromDemand?.orderNo || detailRecord()?.no || document.body.dataset.orderNo;
       const logistics = window.CustomerOrderLogistics;
       const logisticsOrder = () => {
         const record = window.OrderDetailPage?.record;
@@ -1727,6 +1875,7 @@
         const total = products?.reduce((sum, product) => sum + (Number(product.standardQty) || 0), 0);
         return window.PrototypeData.orderForLogisticsDemand({
           ...record,
+          no: currentOrderNo(),
           status, serviceScope, orderGoodsQuantity: total ?? record?.orderGoodsQuantity,
           total: total == null ? record?.total : [total, products[0]?.standardUnit].filter((value) => value != null).join(' '),
           origin: route?.originPort || route?.origin || record?.origin,
@@ -1737,12 +1886,12 @@
       const syncFulfillmentLogisticsActions = () => {
         const order = logisticsOrder();
         const { fill, arrange } = logistics.getAvailability(order);
-        const permitted = !window.PrototypeAccess || window.PrototypeAccess.can('logistics.create');
+        const permitted = !pendingOrder() && (!window.PrototypeAccess || window.PrototypeAccess.can('logistics.create'));
         const fillButton = document.getElementById('fillLogisticsDemandBtn');
         const arrangeButton = document.getElementById('startLogisticsArrangementBtn');
         fillButton.disabled = !permitted || !fill;
         arrangeButton.disabled = !permitted || !arrange;
-        const reason = !permitted ? '当前角色无创建物流需求权限' : '当前订单无待安排数量';
+        const reason = pendingOrder() ? '客户订单存在进行中的修改单' : !permitted ? '当前角色无创建物流需求权限' : '当前订单无待安排数量';
         fillButton.title = fillButton.disabled ? reason : '';
         arrangeButton.title = arrangeButton.disabled ? (permitted && fill ? '服务范围须包含运输' : reason) : '';
       };
@@ -1761,24 +1910,32 @@
         if (status === '创建' || status === '驳回') sequence = orderActionSequences.draft;
         else if (inFulfillment) sequence = orderActionSequences.fulfillment.slice();
         else if (status === '已完结') sequence = orderActionSequences.completed;
-        if (inFulfillment) {
-          syncFulfillmentLogisticsActions();
-        } else {
-          const contractStatus = document.getElementById('orderContractOverviewStatus')?.textContent.trim() || '';
-          const signMethod = document.querySelector('[data-contract-setting="signMethod"]')?.value || '';
-          if (contractStatus === '待签约') sequence = sequence.concat('initiateSignBtn');
-          if (contractStatus === '签约中' && signMethod === 'elb') sequence = sequence.concat('withdrawSignBtn');
-          if (contractStatus === '签约中' && signMethod === 'offline') sequence = sequence.concat('reclaimOriginalBtn');
+        if (inFulfillment) syncFulfillmentLogisticsActions();
+        else {
           const versionControl = scope.querySelector('input[aria-label="版本号"]');
           if ((versionControl?.value || '1.0').trim() !== '1.0') {
             sequence = sequence.filter((id) => !['submitFillLogisticsBtn', 'submitAutoTaskBtn'].includes(id));
             if (['创建', '驳回'].includes(status)) sequence.push('deleteVersionBtn');
           }
         }
-        const primarySequence = [...sequence, 'attachmentBtn'];
-        const secondarySequence = inFulfillment
-          ? fulfillmentMenu
-          : (status === '已取消' ? commonOrderMenu : ['viewLogisticsPlanBtn', ...commonOrderMenu]);
+        const orderPage = window.OrderDetailPage;
+        if (orderPage && !isHistorical() && !isModification()) sequence = [...sequence, ...orderPage.contractActions()];
+        if (status === '待审核' && !isHistorical() && versions.canSubmit()) sequence = [...sequence, 'withdrawOrderReviewBtn'];
+        if (pendingOrder() && !isModification()) sequence = sequence.filter((id) => id !== 'completeOrderBtn');
+        const primarySequence = isHistorical() ? ['attachmentBtn'] : [...sequence, 'attachmentBtn'];
+        const secondarySequence = isHistorical() || isModification() ? commonOrderMenu.slice() : inFulfillment
+          ? fulfillmentMenu.filter((id) => id !== 'cancelOrderBtn' || !pendingOrder())
+          : (status === '已取消' ? commonOrderMenu.slice() : ['viewLogisticsPlanBtn', ...commonOrderMenu]);
+        if (orderPage?.canViewContractInfo()) secondarySequence.push('viewContractInfoBtn');
+        if (['待履约', '履约中', '已完结', '已取消'].includes(status) && !isHistorical() && logistics.hasDelegations(detailRecord()?.no)) {
+          if (!secondarySequence.includes('viewLogisticsPlanBtn')) secondarySequence.unshift('viewLogisticsPlanBtn');
+        } else {
+          const index = secondarySequence.indexOf('viewLogisticsPlanBtn');
+          if (index >= 0) secondarySequence.splice(index, 1);
+        }
+        if (inFulfillment && !isHistorical() && !isModification() && detailRecord()?.versionSourceType === '手动创建' && versions.canMaintain()) {
+          secondarySequence.unshift('maintainOrderVersionBtn');
+        }
         window.__visibleOrderActionIds = [...primarySequence, ...secondarySequence];
         document.querySelectorAll('#detailActions .detail-btn, #detailMoreMenu .detail-btn').forEach((button) => { button.hidden = true; });
         primarySequence.forEach((id) => {
@@ -1884,7 +2041,7 @@
           UIState.showFormAlert(scope, 'error', '当前角色没有执行此操作的权限。');
           return;
         }
-        const injectedFailure = window.PrototypeRuntime && window.PrototypeRuntime.consumeFailure(validate ? 'orderSubmit' : 'orderSave');
+        const injectedFailure = validate && isModification() ? null : window.PrototypeRuntime?.consumeFailure(validate ? 'orderSubmit' : 'orderSave');
         if (injectedFailure === 'timeout') {
           UIState.showFormAlert(scope, 'error', '请求超时，当前草稿已保留。请稍后重试。');
           return;
@@ -1895,6 +2052,12 @@
         }
         window.__orderSubmitAttempts = (window.__orderSubmitAttempts || 0) + 1;
         UIState.clearFormAlert(scope);
+        const creditDays = document.getElementById('freightCreditDays');
+        if (!creditDays.checkValidity()) {
+          UIState.setFieldState(creditDays, 'invalid', '请输入大于或等于 0 的整数天数');
+          creditDays.focus();
+          return;
+        }
         if (validate) {
           const referenceCheck = window.OrderRoutes?.validateSubmitReferences?.();
           if (referenceCheck && referenceCheck.valid === false) return;
@@ -1932,26 +2095,77 @@
         }, 700);
       };
 
-      const markOrderPendingConfirmation = () => {
-        if (window.OrderDetailPage?.submitOrder) {
-          window.OrderDetailPage.submitOrder();
-          return;
+      function saveInitialOrder(submit) {
+        const snapshot = window.__customerOrderFromDemand;
+        const current = detailRecord();
+        const status = submit ? '待审核' : '创建';
+        const products = (window.OrderRoutes?.getOrderProducts() || []).map((product) => ({
+          lineId: product.sourceProductId || product.id, name: product.name,
+          qty: Number(product.standardQty), unit: product.standardUnit
+        }));
+        if (!products.length || products.some((product) => !(product.qty > 0))) {
+          UIState.showFormAlert(scope, 'error', '请填写订单商品及有效数量后保存。');
+          return false;
         }
-        const statusField = document.getElementById('orderStatusField');
-        if (statusField) {
-          statusField.textContent = '待履约';
-          statusField.dataset.status = '待履约';
+        const field = (label) => scope.querySelector('[aria-label="' + label + '"]')?.value || '';
+        const routeState = JSON.parse(document.getElementById('orderRoutesData').value);
+        const total = products.reduce((sum, product) => sum + product.qty, 0);
+        const createdAt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium' }).format(new Date());
+        const creationType = field('订单创建类型') || '手动创建';
+        const no = current?.no || snapshot?.orderNo || 'FCO' + Date.now().toString(36).toUpperCase();
+        const fields = readVersionFields();
+        const record = {
+          ...current, no, orderVersion: current?.orderVersion || '1.0', status, orderConfirmationStatus: '未确认',
+          creationType, sourceType: creationType, versionSourceType: current?.versionSourceType || creationType,
+          creationSourceNo: current?.creationSourceNo || snapshot?.demandNo || '',
+          sourceNo: current?.sourceNo || snapshot?.demandNo || '', demandVersion: current?.demandVersion || snapshot?.demandVersion,
+          customer: field('客户'), customerType: document.getElementById('customerTypeSelect')?.value,
+          principalOrg: snapshot?.customerBusinessUnit || field('内部客户所属经营单位'), settlementHeader: field('客户结算抬头'),
+          ourCompany: field('我方公司'), formFields: { ...current?.formFields, ...fields, ...readOrderExtraFields() },
+          goods: products.map((product) => product.name).join('、'), orderGoodsQuantity: total,
+          generatedLogisticsDemandQuantity: 0, total: total + ' ' + (products[0].unit || ''),
+          origin: routeState.routes[0]?.originPort || '', destination: routeState.routes[0]?.destinationPort || '',
+          businessType: field('业务类型'), transportType: snapshot?.serviceItems || routeState.routes[0]?.type, loadType: snapshot?.shippingCategories || routeState.routes[0]?.shipmentCategory,
+          sales: field('业务员'), department: field('部门'), businessUnit: field('经营单位'),
+          accountingGroup: field('核算组'), company: field('公司'),
+          contact: field('客户联系人'), phone: field('客户联系人电话'), email: field('客户联系人邮箱'),
+          businessDate: field('业务日期'), projectNo: field('关联物流项目') || snapshot?.logisticsProjectNo,
+          consignments: [field('客户单号')].filter(Boolean), tradeTerm: field('贸易条款'), remark: field('订单备注'),
+          creator: current?.creator || '鲤鱼旗', createdAt: current?.createdAt || createdAt,
+          serviceScope: Array.from(scope.querySelectorAll('input[name="orderServiceScope"]:checked'), (control) => control.value), routeState,
+          contract: current?.contract || { ...window.readOrderContractSettings(), status: '未生成' }
+        };
+        if (snapshot && !window.DemandData.makeRows().some((row) => row.demandNo === snapshot.demandNo && row.status === 'received')) {
+          UIState.showFormAlert(scope, 'error', '关联的租船订舱单状态已变化，请返回后重试。');
+          return false;
         }
-        const arrangementField = document.querySelector('[data-order-arrangement-status-field]');
-        if (arrangementField) { arrangementField.textContent = ''; arrangementField.dataset.status = ''; }
-        syncOrderDocumentActions();
-      };
+        if (!versions.saveInitial(record, submit)) {
+          UIState.showFormAlert(scope, 'error', '订单保存失败或状态已变化，请刷新后重试。');
+          return false;
+        }
+        if (snapshot && !window.DemandData.saveOrder(snapshot.demandNo, {
+          id: no, status, statusTone: status === '创建' ? 'closed' : 'pending', products, record
+        })) {
+          UIState.showFormAlert(scope, 'error', '订单已保存，关联租船订舱单写入失败。');
+          return false;
+        }
+        const url = new URL(location.href);
+        ['mode', 'status', 'sourceType', 'demandNo'].forEach((key) => url.searchParams.delete(key));
+        url.searchParams.set('no', no);
+        if (submit) url.searchParams.set('orderSubmitted', '1');
+        if (submit || !current) {
+          window.__leavingOrderVersion = true;
+          window.setTimeout(() => location.replace(url.href), 0);
+        }
+        return true;
+      }
 
       document.getElementById('saveDraftBtn').addEventListener('click', (event) => {
-        simulate(event.currentTarget, false, '草稿已保存。');
+        simulate(event.currentTarget, false, '草稿已保存。', () => isModification() ? saveModification(false) : saveInitialOrder(false));
       });
       document.getElementById('submitOrderBtn').addEventListener('click', (event) => {
-        simulate(event.currentTarget, true, '客户订单已提交，后续可继续安排物流。', markOrderPendingConfirmation);
+        simulate(event.currentTarget, true, isModification() ? '客户订单新版本已提交' : '客户订单已提交，等待审批。',
+          () => isModification() ? saveModification(true) : saveInitialOrder(true));
       });
       const submitFlowBtn = document.getElementById('submitFlowBtn');
       const syncDraftFlowAction = () => {
@@ -1960,151 +2174,214 @@
       };
       syncDraftFlowAction();
       submitFlowBtn.addEventListener('click', (event) => {
-        simulate(event.currentTarget, true, '客户订单已提交，已发起物流委托。', markOrderPendingConfirmation);
+        simulate(event.currentTarget, true, '客户订单已提交，等待审批。', () => saveInitialOrder(true));
       });
       document.getElementById('submitFillLogisticsBtn')?.addEventListener('click', (event) => {
-        simulate(event.currentTarget, true, '客户订单已提交，请继续填写物流需求。', () => {
-          const data = window.PrototypeData;
-          const order = window.OrderDetailPage?.record || {};
-          const fields = Object.fromEntries(Array.from(scope.querySelectorAll('input[aria-label], select[aria-label], textarea[aria-label]'), (control) => [control.getAttribute('aria-label'), control.value]));
-          const routeState = JSON.parse(document.getElementById('orderRoutesData').value || '{}');
-          const source = data.orderForLogisticsDemand({ ...order, status: '待履约' }, fields, routeState);
-          source.serviceScope = Array.from(scope.querySelectorAll('input[name="orderServiceScope"]:checked'), (control) => control.value);
-          if (!data.openLogisticsDraft(source)) {
-            UIState.showFormAlert(scope, 'error', '物流需求单创建失败，请重试');
-            return false;
-          }
-          markOrderPendingConfirmation();
-          return true;
-        });
+        simulate(event.currentTarget, true, '客户订单已提交，审批通过后可填写物流需求。', () => saveInitialOrder(true));
       });
       document.getElementById('submitAutoTaskBtn')?.addEventListener('click', (event) => {
-        simulate(event.currentTarget, true, '客户订单已提交，任务已自动提交。', markOrderPendingConfirmation);
+        simulate(event.currentTarget, true, '客户订单已提交，审批通过后可安排任务。', () => saveInitialOrder(true));
       });
       const showDocumentActionMessage = (id, message) => {
         document.getElementById(id)?.addEventListener('click', () => UIState.showFormAlert(scope, 'success', message));
       };
       showDocumentActionMessage('attachmentBtn', '订单附件功能已打开。');
       showDocumentActionMessage('approvalProgressBtn', '审批进度已打开。');
-      const incrementOrderVersion = (value) => {
-        const raw = String(value || '1.0').replace(/^V/i, '').trim();
-        const major = Number(raw.split('.')[0]) || 1;
-        return (major + 1).toFixed(1);
+      const toast = document.getElementById('toast');
+      let orderToastTimer;
+      const showOrderToast = (message) => {
+        clearTimeout(orderToastTimer);
+        toast.textContent = message;
+        toast.classList.add('show');
+        orderToastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
       };
-      const versionHistoryKey = () => 'ct:customerOrderVersionHistory:' + (document.body.dataset.orderNo || '');
-      const readVersionHistory = () => {
-        try {
-          const raw = sessionStorage.getItem(versionHistoryKey());
-          if (raw) {
-            const rows = JSON.parse(raw);
-            if (Array.isArray(rows) && rows.length) return rows;
-          }
-        } catch (error) { /* ignore */ }
-        const valueOf = (label) => Array.from(scope.querySelectorAll('input')).find((control) => control.getAttribute('aria-label') === label)?.value || '';
-        return [{
-          version: valueOf('版本号') || '1.0',
-          status: document.getElementById('orderStatusField')?.textContent.trim() || '创建',
-          creator: valueOf('创建人') || '李琪',
-          createdAt: valueOf('创建时间') || '',
-          effectiveAt: valueOf('当前版本生效时间') || ''
-        }];
-      };
-      const writeVersionHistory = (rows) => {
-        try { sessionStorage.setItem(versionHistoryKey(), JSON.stringify(rows)); } catch (error) { /* ignore */ }
+      const versionParams = new URLSearchParams(window.location.search);
+      if (versionParams.get('maintenance') === '1' && !isModification()) {
+        window.addEventListener('load', () => location.replace(activeUrl().href), { once: true });
+      }
+      if (versionParams.has('orderSubmitted') || versionParams.has('versionSubmitted') || versionParams.has('versionApproved')) {
+        const url = new URL(location.href);
+        url.searchParams.delete('versionSubmitted');
+        url.searchParams.delete('versionApproved');
+        url.searchParams.delete('orderSubmitted');
+        history.replaceState(history.state, '', url);
+        const submitted = versionParams.has('versionSubmitted') && isModification() && detailRecord().status === '待审核';
+        const approved = versionParams.has('versionApproved') && !isModification() && isInFulfillment(detailRecord()?.status);
+        if (versionParams.has('orderSubmitted')) showOrderToast('客户订单已提交，等待审批。');
+        else if (submitted || approved) {
+          showOrderToast(approved ? '客户订单新版本已审批通过' : '客户订单新版本已提交');
+        }
+      }
+      if (isModification() && detailRecord().reviewError) {
+        UIState.showFormAlert(scope, 'error', detailRecord().reviewError);
+      }
+      const readOrderExtraFields = () => Object.fromEntries(Array.from(scope.querySelectorAll('[data-order-extra-field]'),
+        (control) => [control.getAttribute('aria-label'), control.value]));
+      const readVersionFields = () => Object.fromEntries(Array.from(scope.querySelectorAll('input[aria-label], select[aria-label], textarea[aria-label]'))
+        .filter((control) => !['file', 'checkbox', 'radio', 'hidden'].includes(control.type) && !control.closest('#contractSettingsSection'))
+        .map((control) => [control.getAttribute('aria-label'), control.value]));
+      const activeUrl = () => {
+        const url = new URL(location.href);
+        ['maintenance', 'version', 'launchMaintenance', 'mode', 'status'].forEach((key) => url.searchParams.delete(key));
+        return url;
       };
       const launchVersionMaintenance = () => {
-        const currentStatus = document.getElementById('orderStatusField')?.textContent.trim() || '';
-        if (window.OrderRoutes?.validateBreakbulkRequirements?.() === false) return;
-        if (['创建', '驳回'].includes(currentStatus) && !window.UIState.validateRequired(scope).valid) {
-          window.UIState.showFormAlert(scope, 'error', '请先修正必填字段，再发起版本维护。');
+        const record = detailRecord();
+        const routeState = JSON.parse(document.getElementById('orderRoutesData').value || '{}');
+        const result = versions.start(record?.no, { ...record, routeState }, readVersionFields());
+        if (result.error) {
+          UIState.showFormAlert(scope, 'error', result.error);
           return;
         }
-        const referenceCheck = window.OrderRoutes?.validateReferences?.();
-        if (referenceCheck && referenceCheck.valid === false) {
-          window.UIState.showFormAlert(scope, 'error', referenceCheck.message || '商品被下游单据引用，请先处理引用关系。');
-          return;
-        }
-        const pendingDraft = (() => { try { return sessionStorage.getItem('ct:customerOrderVersionDraft'); } catch (error) { return null; } })();
-        if (pendingDraft && new URLSearchParams(window.location.search).get('maintenance') !== '1') {
-          window.UIState.showFormAlert(scope, 'error', '该订单已有待提交的修改单，请先提交或删除后再发起版本维护。');
-          return;
-        }
-        const fields = {};
-        scope.querySelectorAll('input, select, textarea').forEach((control) => {
-          const label = control.getAttribute('aria-label');
-          if (!label || control.type === 'file' || control.type === 'checkbox') return;
-          if (control.type === 'radio' && !control.checked) return;
-          fields[label] = control.value;
-        });
-        const consignmentInput = document.getElementById('customerOrderNoInput');
-        const consignmentValue = consignmentInput ? consignmentInput.value.trim() : '';
-        const consignments = consignmentValue ? [consignmentValue] : [];
-        const selectedValues = (name) => Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map((input) => input.value);
-        const contactEmailText = document.getElementById('orderContactEmailInput')?.value?.trim() || '';
-        const emailRecipients = contactEmailText.split(/[，,;；\s]+/).filter(Boolean).map((email) => ({ name: '', email }));
-        const currentVersion = fields['版本号'] || '1.0';
-        const nextVersion = incrementOrderVersion(currentVersion);
-        const historyRows = readVersionHistory();
-        historyRows.push({
-          version: nextVersion,
-          status: '创建',
-          creator: fields['创建人'] || '李琪',
-          createdAt: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-          effectiveAt: '—'
-        });
-        writeVersionHistory(historyRows);
-        const sourceNo = document.body.dataset.orderNo || document.getElementById('orderOverviewNumber')?.textContent.replace(/[()]/g, '').trim() || '';
-        const snapshot = {
-          fields,
-          consignments,
-          serviceScope: selectedValues('orderServiceScope'),
-          transportType: selectedValues('orderTransportType'),
-          shippingCategory: selectedValues('orderShippingCategory'),
-          emailRecipients,
-          routesData: document.getElementById('orderRoutesData')?.value || '{}',
-          version: nextVersion,
-          sourceNo,
-          createdAt: Date.now()
-        };
-        try { sessionStorage.setItem('ct:customerOrderVersionDraft', JSON.stringify(snapshot)); } catch (error) {
-          UIState.showFormAlert(scope, 'error', '版本维护单暂存失败，请重试。');
-          return;
-        }
-        const url = new URL('customer-order-detail-prototype.html', window.location.href);
-        url.search = '';
-        url.searchParams.set('no', document.body.dataset.orderNo || sourceNo);
-        url.searchParams.set('mode', 'create');
+        const url = activeUrl();
         url.searchParams.set('maintenance', '1');
-        url.searchParams.set('version', nextVersion);
-        url.searchParams.set('sourceNo', sourceNo);
-        url.searchParams.set('from', 'customer-order-version');
-        if (window.self !== window.top || new URLSearchParams(window.location.search).get('embed') === '1') url.searchParams.set('embed', '1');
-        window.location.href = url.href;
+        url.searchParams.set('version', result.record.orderVersion);
+        window.location.replace(url.href);
       };
+      document.getElementById('maintainOrderVersionBtn').addEventListener('click', launchVersionMaintenance);
+      if (versionParams.get('launchMaintenance') === '1') {
+        window.addEventListener('load', () => {
+          history.replaceState(null, '', activeUrl());
+          launchVersionMaintenance();
+        }, { once: true });
+      }
+      const saveModification = (submit) => {
+        const fields = readVersionFields();
+        const routes = JSON.parse(document.getElementById('orderRoutesData').value || '{}');
+        const record = detailRecord();
+        const draft = window.PrototypeData.orderForLogisticsDemand(record, fields, routes);
+        draft.missingRequiredFields = UIState.validateRequired(scope, { showErrors: false }).invalidLabels;
+        draft.contract = record.contract;
+        const route = routes.routes?.[0];
+        if (route) {
+          draft.origin = route.originPort || route.origin || record.origin;
+          draft.destination = route.destinationPort || route.destination || record.destination;
+        }
+        draft.serviceScope = Array.from(scope.querySelectorAll('input[name="orderServiceScope"]:checked'), (control) => control.value);
+        const error = versions.edit(record.no, record.orderVersion, draft, fields, submit);
+        if (error) {
+          UIState.showFormAlert(scope, 'error', error);
+          return false;
+        }
+        if (submit) {
+          window.__leavingOrderVersion = true;
+          window.location.reload();
+        }
+        return true;
+      };
+      const initialPendingVersion = versions.info(detailRecord()?.no).pending?.orderVersion;
+      const refreshVersionDetail = () => {
+        const record = detailRecord();
+        if (!record?.no || isHistorical()) return;
+        const { active, pending } = versions.info(record.no);
+        const confirmationChanged = (current) => current && !versionParams.has('status') &&
+          window.PrototypeData.customerOrderConfirmationStatus(current) !== record.orderConfirmationStatus;
+        if (isModification()) {
+          if (pending?.orderVersion !== record.orderVersion) {
+            window.__leavingOrderVersion = true;
+            location.replace(activeUrl().href);
+          } else if (pending.status !== record.status || confirmationChanged(pending)) {
+            window.__leavingOrderVersion = true;
+            location.reload();
+          }
+        } else if (active?.orderVersion !== record.orderVersion || pending?.orderVersion !== initialPendingVersion || confirmationChanged(active)
+          || (!versionParams.has('status') && active?.status !== record.status) || active?.contract?.sync?.time !== record.contract?.sync?.time) {
+          location.reload();
+        }
+      };
+      window.addEventListener('storage', (event) => {
+        if (event.key === versions.prefix + detailRecord()?.no) refreshVersionDetail();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) refreshVersionDetail();
+      });
       const order = window.OrderDetailPage;
       const orderStatusField = document.getElementById('orderStatusField');
       const currentOrderStatus = () => orderStatusField.textContent.trim();
       const canRunOrderActions = () => Boolean(order && isInFulfillment(currentOrderStatus()));
       const showOrderInfo = () => order?.showOrderInfo?.();
+      const approvalTarget = () => {
+        if (!order || isHistorical()) return null;
+        const { active, pending } = versions.info(order.no);
+        if (pending?.status === '待审核' && (!isModification() || pending.orderVersion === order.record.orderVersion)) return pending;
+        return !isModification() && active?.status === '待审核' ? active : null;
+      };
+      const runOrderReview = (action, approved = false) => {
+        const target = approvalTarget();
+        if (!target) return;
+        const isVersionReview = versions.info(order.no).pending?.orderVersion === target.orderVersion;
+        const error = action(target);
+        if (error) {
+          showOrderInfo();
+          UIState.showFormAlert(scope, 'error', error);
+          refreshVersionDetail();
+          return;
+        }
+        window.__leavingOrderVersion = true;
+        if (!approved && isModification()) {
+          location.reload();
+        } else {
+          const url = activeUrl();
+          if (approved && isVersionReview) url.searchParams.set('versionApproved', '1');
+          location.replace(url.href);
+        }
+      };
+      document.getElementById('withdrawOrderReviewBtn').addEventListener('click', () => {
+        if (currentOrderStatus() !== '待审核' || !window.confirm('确定撤销审批并退回创建状态？')) return;
+        runOrderReview((target) => versions.changeReview(order.no, target.orderVersion, true));
+      });
       window.ExternalActions.register({
         group: 'order',
         toolbar: document.getElementById('orderHeadActions'),
         buttonClass: 'detail-btn',
-        getDocument: () => ({ no: order?.no, status: currentOrderStatus() }),
+        getDocument: () => {
+          const pending = approvalTarget();
+          return { no: order?.no, status: pending ? 'V' + pending.orderVersion + ' · 待审核' : window.PrototypeData.customerOrderDisplayStatus(order?.record) || currentOrderStatus() };
+        },
         actions: {
           'order-sign': {
-            enabled: () => canRunOrderActions() && ['', '未确认'].includes(order.record.orderConfirmationStatus || '')
+            enabled: () => !isHistorical() && !isModification() && canRunOrderActions() && ['', '未确认'].includes(order.record.orderConfirmationStatus || '')
               && (!window.PrototypeAccess || window.PrototypeAccess.can('customerOrders.edit')),
             run: () => { showOrderInfo(); order.confirmOrder(); }
           },
-          'order-version': {
-            enabled: canRunOrderActions,
-            run: () => { showOrderInfo(); launchVersionMaintenance(); }
+          'order-approve': {
+            enabled: () => versions.canApprove() && Boolean(approvalTarget()),
+            run: () => runOrderReview((target) => versions.approve(order.no, target.orderVersion), true)
+          },
+          'order-reject': {
+            enabled: () => versions.canApprove() && Boolean(approvalTarget()),
+            run: () => runOrderReview((target) => versions.changeReview(order.no, target.orderVersion, false))
+          },
+          'crm-approve': {
+            enabled: () => !isHistorical() && !isModification() && versions.canApprove() && order?.contract.status === '待审' && order.record.status !== '已取消',
+            run: () => order.approveContract()
           }
         }
       });
-      showDocumentActionMessage('viewLogisticsPlanBtn', '已打开该客户订单的物流委托列表。');
+      document.getElementById('viewLogisticsPlanBtn').addEventListener('click', () => logistics.viewDelegations(detailRecord()?.no));
       const showLogisticsFeedback = (message, kind) => UIState.showFormAlert(scope, kind, message);
+      window.ExternalActions.register({
+        group: 'internal-order',
+        channel: 'internal',
+        label: '内部自动触发动作',
+        toolbar: document.getElementById('orderHeadActions'),
+        buttonClass: 'detail-btn',
+        getDocument: () => {
+          const order = detailRecord();
+          return { no: order?.no, status: window.PrototypeData.customerOrderArrangementStatus(order) || order?.status };
+        },
+        actions: {
+          'order-sync-service-plan': {
+            enabled: () => !isHistorical() && !isModification()
+              && Boolean(window.PrototypeData.customerOrderArrangementStatus(detailRecord()))
+              && (!window.PrototypeAccess || window.PrototypeAccess.can('customerOrders.edit')),
+            run: () => {
+              const result = window.PrototypeData.syncServiceRequirementPlan(detailRecord());
+              showOrderToast(result.error || '同步成功');
+            }
+          }
+        }
+      });
       document.getElementById('fillLogisticsDemandBtn').addEventListener('click', () => {
         logistics.fillDemand(logisticsOrder(), showLogisticsFeedback, { useCurrentValues: true });
       });
@@ -2153,54 +2430,6 @@
       const orderRecord = window.OrderDetailPage?.record || null;
       const restoredDraft = window.__restoredOrderDraft || {};
       const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-      const pageParams = new URLSearchParams(window.location.search);
-      const versionMaintenanceMode = pageParams.get('maintenance') === '1';
-      if (versionMaintenanceMode) {
-        const restoredFields = restoredDraft.fields || {};
-        scope.querySelectorAll('input, select, textarea').forEach((control) => {
-          const label = control.getAttribute('aria-label');
-          if (!label || control.type === 'checkbox' || control.type === 'radio' || !(label in restoredFields)) return;
-          const value = restoredFields[label];
-          if (control.tagName === 'SELECT') {
-            const option = Array.from(control.options).find((item) => item.value === String(value) || item.textContent.trim() === String(value));
-            if (option) control.value = option.value;
-          } else {
-            control.value = value;
-          }
-        });
-        const version = pageParams.get('version') || restoredDraft.version || '2.0';
-        const versionControl = Array.from(scope.querySelectorAll('input')).find((control) => control.getAttribute('aria-label') === '版本号');
-        if (versionControl) versionControl.value = version;
-        const modifyStatusField = document.getElementById('orderStatusField');
-        if (modifyStatusField) { modifyStatusField.textContent = '创建'; modifyStatusField.dataset.status = '创建'; }
-        const modifyArrangeField = document.querySelector('[data-order-arrangement-status-field]');
-        if (modifyArrangeField) { modifyArrangeField.textContent = ''; modifyArrangeField.dataset.status = ''; }
-        window.syncOrderDocumentActions?.();
-        window.syncContractFieldRules?.();
-        const sourceNo = pageParams.get('sourceNo') || restoredDraft.sourceNo || '';
-        const versionSourceType = Array.from(scope.querySelectorAll('select')).find((control) => control.getAttribute('aria-label') === '来源类型');
-        if (versionSourceType) versionSourceType.value = '手动版本维护';
-        const versionSourceNo = Array.from(scope.querySelectorAll('input')).find((control) => control.getAttribute('aria-label') === '来源单号');
-        if (versionSourceNo) versionSourceNo.value = sourceNo + '(' + version + ')';
-        const titleNode = document.querySelector('.page-title');
-        if (titleNode) {
-          const titleText = Array.from(titleNode.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue.trim());
-          if (titleText) titleText.nodeValue = '客户订单修改单 ';
-          else titleNode.insertBefore(document.createTextNode('客户订单修改单 '), titleNode.firstChild);
-        }
-        const overviewNumber = document.getElementById('orderOverviewNumber');
-        if (overviewNumber) { overviewNumber.textContent = '(' + (sourceNo ? sourceNo + ' ' : '') + version + ')'; overviewNumber.hidden = false; }
-        const breadcrumb = document.querySelector('.breadcrumb strong');
-        if (breadcrumb) breadcrumb.textContent = '客户订单修改单';
-        const srTitle = document.querySelector('h1.sr-only');
-        if (srTitle) srTitle.textContent = '客户订单修改单';
-        document.title = '客户订单修改单 ' + (sourceNo ? sourceNo + ' ' : '') + version + ' - OMS';
-        const consignmentInput = document.getElementById('customerOrderNoInput');
-        if (consignmentInput && Array.isArray(restoredDraft.consignments)) {
-          consignmentInput.value = restoredDraft.consignments.filter(Boolean)[0] || '';
-        }
-      }
-
       const contactEmailInput = document.getElementById('orderContactEmailInput');
       if (contactEmailInput) {
         const restoredEmails = Array.isArray(restoredDraft.emailRecipients)
@@ -2340,13 +2569,13 @@
     (() => {
       const params = new URLSearchParams(window.location.search);
       if (params.get('mode') === 'create' && params.get('sourceType') === 'manual' && !params.get('no')) {
-        document.querySelector('select[aria-label="订单创建方式"]').value = '手动创建';
+        document.querySelector('select[aria-label="订单创建类型"]').value = '手动创建';
         window.syncContractFieldRules?.();
       }
       const detailRecord = window.OrderDetailPage?.record || window.PrototypeData?.resolveCustomerOrder?.(params.get('no'));
       const detailRoutes = document.getElementById('orderRoutesData');
       if (detailRecord?.routeState && detailRoutes) { detailRoutes.value = JSON.stringify(detailRecord.routeState); window.__preserveOrderRoutes = true; }
-      if (!params.get('demandNo') || !String(params.get('from') || '').includes('customer-demand-detail')) return;
+      if (params.get('mode') !== 'create' || !params.get('demandNo')) return;
       let snapshot = null;
       try { snapshot = JSON.parse(sessionStorage.getItem('ct:customerOrderFromDemand') || 'null'); } catch (error) { snapshot = null; }
       if (!snapshot || snapshot.demandNo !== params.get('demandNo')) return;
@@ -2381,9 +2610,12 @@
       setByLabel('经营单位', org.businessUnit || snapshot.customerBusinessUnit || '');
       const statusField = document.getElementById('orderStatusField');
       if (statusField) { statusField.textContent = '创建'; statusField.dataset.status = '创建'; }
-      setByLabel('客户订单编号', snapshot.orderNo);
+      const overviewNumber = document.getElementById('orderOverviewNumber');
+      overviewNumber.textContent = '(' + snapshot.orderNo + ')';
+      overviewNumber.hidden = false;
       setByLabel('客户', snapshot.customer);
       setByLabel('客户结算抬头', snapshot.customer);
+      setByLabel('我方公司', snapshot.ourCompany);
       setSelectValue('customerTypeSelect', snapshot.customerType);
       setSelectValue('innerCustomerOrgSelect', snapshot.customerBusinessUnit);
       setSelectValue('innerCustomerDeptSelect', org.department || '');
@@ -2396,7 +2628,7 @@
       setByLabel('贸易条款', snapshot.tradeTerms || 'FOB');
       setByLabel('客户单号', snapshot.customerOrderNo || snapshot.demandNo);
       setByLabel('订单备注', snapshot.serviceRequirement || '');
-      const sourceType = form.querySelector('select[aria-label="订单创建方式"]');
+      const sourceType = form.querySelector('select[aria-label="订单创建类型"]');
       if (sourceType) sourceType.value = snapshot.creationMethod || '客户需求单';
       const sourceNo = form.querySelector('input[aria-label="创建来源单号"]');
       if (sourceNo) sourceNo.value = snapshot.demandNo;
@@ -2433,9 +2665,6 @@
       setByLabel('佣金比例', transport.commissionRate == null ? '' : transport.commissionRate);
       const contractAgreement = snapshot.contractAgreement || {};
       setSelectValue('contractCreateFlag', contractAgreement.createContract === '否' ? 'n' : 'y');
-      if (['客户', '我司'].includes(contractAgreement.templateSource)) {
-        setSelectValue('contractTemplateSource', contractAgreement.templateSource);
-      }
       setSelectValue('contractBodyType', String(contractAgreement.bodyType || '').includes('手动') ? 'manual_upload' : 'system_auto_generate');
       setSelectValue('contractSignMethod', String(contractAgreement.signMethod || '').includes('线下') ? 'offline' : (contractAgreement.signMethod === '无需签署' ? 'no_sign' : 'elb'));
       if (typeof window.syncContractFieldRules === 'function') window.syncContractFieldRules();
@@ -2443,7 +2672,7 @@
       if (hiddenRoutes && snapshot.routeState) hiddenRoutes.value = JSON.stringify(snapshot.routeState);
     })();
   </script>
-  <script src="../assets/customer-order-routes.js?v=20261202g"></script>
+  <script src="../assets/customer-order-routes.js?v=20261210c"></script>
   <script>
     (() => {
       const form = document.getElementById('orderDetailForm');
@@ -2706,127 +2935,79 @@
     })();
   </script>
 
-  <div class="contract-modal-backdrop" id="orderVersionHistoryDialog" hidden>
-    <section class="contract-modal" role="dialog" aria-modal="true" aria-labelledby="orderVersionHistoryTitle" tabindex="-1">
-      <div class="contract-modal-head">
-        <div>
-          <div class="contract-modal-title" id="orderVersionHistoryTitle">客户订单历史版本</div>
-          <div class="contract-modal-subtitle">按版本号倒序排列，当前版本置顶</div>
-        </div>
-        <button class="contract-modal-close" id="orderVersionHistoryClose" type="button" title="关闭历史版本" aria-label="关闭历史版本">✕</button>
-      </div>
-      <div class="contract-modal-body">
-        <table style="width:100%;border-collapse:collapse;font-size:13px">
-          <thead>
-            <tr style="background:#f7f9fc;color:#4a5568">
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">版本号</th>
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">订单状态</th>
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">创建人</th>
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">创建时间</th>
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">生效时间</th>
-              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid #e5ebf3">操作</th>
-            </tr>
-          </thead>
-          <tbody id="orderVersionHistoryBody"></tbody>
-        </table>
-      </div>
-      <div class="contract-modal-foot" style="display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid #eef1f5">
-        <button class="detail-btn" id="orderVersionHistoryDone" type="button">关闭</button>
-      </div>
-    </section>
+  <div class="merge-drawer-backdrop" id="orderVersionHistoryDialog" hidden>
+    <aside class="merge-drawer order-history-drawer" role="dialog" aria-modal="true" aria-labelledby="orderVersionHistoryTitle">
+      <header class="merge-drawer-head">
+        <h2 class="merge-drawer-title" id="orderVersionHistoryTitle">客户订单历史版本</h2>
+        <button class="merge-drawer-close" id="orderVersionHistoryClose" type="button" aria-label="关闭历史版本">×</button>
+      </header>
+      <div class="merge-drawer-body" id="orderVersionHistoryBody"></div>
+    </aside>
   </div>
-
   <script>
-    (function () {
-      'use strict';
-      const scope = document.getElementById('orderDetailForm');
-      if (!scope) return;
-      const key = () => 'ct:customerOrderVersionHistory:' + (document.body.dataset.orderNo || '');
-      const fieldValue = (label) => Array.from(scope.querySelectorAll('input')).find((control) => control.getAttribute('aria-label') === label)?.value || '';
-      const readRows = () => {
-        try {
-          const raw = sessionStorage.getItem(key());
-          if (raw) {
-            const rows = JSON.parse(raw);
-            if (Array.isArray(rows) && rows.length) return rows;
-          }
-        } catch (error) { /* ignore */ }
-        return [{
-          version: fieldValue('版本号') || '1.0',
-          status: document.getElementById('orderStatusField')?.textContent.trim() || '创建',
-          creator: fieldValue('创建人') || '李琪',
-          createdAt: fieldValue('创建时间') || '',
-          effectiveAt: fieldValue('当前版本生效时间') || ''
-        }];
-      };
-      const writeRows = (rows) => { try { sessionStorage.setItem(key(), JSON.stringify(rows)); } catch (error) { /* ignore */ } };
-
+    (() => {
+      const versions = window.CustomerOrderVersions;
+      const trigger = document.getElementById('historyVersionBtn');
       const dialog = document.getElementById('orderVersionHistoryDialog');
       const body = document.getElementById('orderVersionHistoryBody');
-      const close = () => { if (dialog) dialog.hidden = true; };
-      const renderRows = () => {
-        if (!body) return;
-        const rows = readRows().slice().sort((a, b) => Number(b.version) - Number(a.version));
-        const current = (fieldValue('版本号') || '1.0').trim();
-        body.innerHTML = rows.map((row) => {
-          const isCurrent = String(row.version) === current;
-          return '<tr>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7">' + row.version + (isCurrent ? ' <span style="color:#1f6feb">（当前版本）</span>' : '') + '</td>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7">' + (row.status || '—') + '</td>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7">' + (row.creator || '—') + '</td>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7">' + (row.createdAt || '—') + '</td>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7">' + (row.effectiveAt || '—') + '</td>' +
-            '<td style="padding:8px 10px;border-bottom:1px solid #f0f3f7"><button class="detail-btn" type="button" data-version-view="' + row.version + '">查看</button></td>' +
-            '</tr>';
-        }).join('') || '<tr><td colspan="6" style="padding:12px;color:#8a94a6">暂无历史版本</td></tr>';
-      };
-      const open = () => { renderRows(); if (dialog) dialog.hidden = false; };
-      document.getElementById('historyVersionBtn')?.addEventListener('click', open);
-      document.getElementById('orderVersionHistoryClose')?.addEventListener('click', close);
-      document.getElementById('orderVersionHistoryDone')?.addEventListener('click', close);
-      dialog?.addEventListener('click', (event) => { if (event.target === dialog) close(); });
-      body?.addEventListener('click', (event) => {
-        const trigger = event.target.closest('[data-version-view]');
-        if (!trigger) return;
-        close();
-        window.UIState?.showFormAlert(scope, 'info', '已只读打开版本 ' + trigger.dataset.version + ' 的客户订单详情。');
+      const closeButton = document.getElementById('orderVersionHistoryClose');
+      const close = () => { dialog.hidden = true; trigger.focus(); };
+      closeButton.addEventListener('click', close);
+      dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') close();
+        if (event.key !== 'Tab') return;
+        const last = body.lastElementChild?.matches('a') ? body.lastElementChild : closeButton;
+        if (document.activeElement !== (event.shiftKey ? closeButton : last)) return;
+        event.preventDefault();
+        (event.shiftKey ? last : closeButton).focus();
       });
-
-      document.getElementById('deleteVersionBtn')?.addEventListener('click', () => {
-        const version = (fieldValue('版本号') || '1.0').trim();
-        if (version === '1.0') {
-          window.UIState?.showFormAlert(scope, 'error', '当前客户订单不支持撤销版本维护！');
-          window.setTimeout(() => window.location.reload(), 900);
+      trigger.addEventListener('click', () => {
+        const no = window.OrderDetailPage?.no;
+        const { active, pending, history } = versions.info(no);
+        if (!active) return;
+        const entries = [pending, active, ...history].filter(Boolean).sort((a, b) => Number(b.orderVersion) - Number(a.orderVersion));
+        const cards = entries.map((entry) => {
+          const draft = entry === pending;
+          const card = document.createElement(draft ? 'article' : 'a');
+          card.className = 'order-history-link';
+          if (!draft) {
+            card.href = 'customer-order-detail-prototype.html?' + new URLSearchParams({ no, version: entry.orderVersion, history: '1' });
+            card.target = '_blank';
+            card.rel = 'noopener';
+          }
+          const label = document.createElement('strong');
+          label.textContent = 'V' + entry.orderVersion + ' · ' + entry.status + (entry === active && active.effectiveAt ? '（当前生效版）' : '');
+          const meta = document.createElement('span');
+          meta.textContent = '创建人 ' + (entry.creator || '—') + ' · 创建时间 ' + (entry.createdAt || '—') + ' · 生效时间 ' + (entry.effectiveAt || '—');
+          const contract = document.createElement('span');
+          contract.textContent = ['CRM合同', entry.contract?.no, entry.contract?.version, entry.contract?.status].filter(Boolean).join(' · ');
+          const hasContract = entry.contract?.no && entry.contract.no !== '—';
+          card.append(label, meta);
+          if (hasContract) card.append(contract);
+          return card;
+        });
+        body.replaceChildren(...cards);
+        dialog.hidden = false;
+        closeButton.focus();
+      });
+      document.getElementById('deleteVersionBtn').addEventListener('click', () => {
+        const page = window.OrderDetailPage;
+        if (!page?.editingVersion || !window.confirm('是否确认撤销版本维护？')) return;
+        const error = versions.revoke(page.no, page.record.orderVersion);
+        if (error) {
+          UIState.showFormAlert(document.getElementById('orderDetailForm'), 'error', error);
           return;
         }
-        if (!window.confirm('是否确认撤销版本维护？')) return;
-        const status = document.getElementById('orderStatusField')?.textContent.trim();
-        if (!['创建', '驳回'].includes(status)) {
-          window.UIState?.showFormAlert(scope, 'error', '当前客户订单委托状态不支持撤销版本维护，请刷新页面后重试');
-          return;
-        }
-        let routes = { routes: [] };
-        try { routes = JSON.parse(document.getElementById('orderRoutesData')?.value || '{}'); } catch (error) { /* ignore */ }
-        const overArranged = (routes.routes || []).some((route) => (route.items || []).some((item) => Number(item.arrangedQty || 0) > Number(item.standardQty ?? item.count ?? 0)));
-        if (overArranged) {
-          window.UIState?.showFormAlert(scope, 'error', '客户订单商品超量安排，无法删除版本维护');
-          return;
-        }
-        const rows = readRows();
-        rows.pop();
-        writeRows(rows);
-        try { sessionStorage.removeItem('ct:customerOrderVersionDraft'); } catch (error) { /* ignore */ }
-        window.UIState?.showFormAlert(scope, 'success', '已撤销版本维护，正在打开历史最新版本。');
-        window.setTimeout(() => {
-          const url = new URL('customer-order-detail-prototype.html', window.location.href);
-          url.search = '';
-          url.searchParams.set('no', document.body.dataset.orderNo || '');
-          window.location.href = url.href;
-        }, 900);
+        const url = new URL(location.href);
+        url.searchParams.delete('maintenance');
+        url.searchParams.delete('version');
+        window.__leavingOrderVersion = true;
+        location.replace(url.href);
       });
     })();
   </script>
-  <script src="../assets/prototype-access.js"></script>
+  <script src="../assets/prototype-access.js?v=20261208c"></script>
 
   <style>
     /* 非创建/驳回状态：订单信息区域全局只读 */
@@ -2889,7 +3070,7 @@
       opacity:1 !important;
       cursor:default !important;
     }
-    /* 订单创建方式≠手动创建：仅部分字段可编辑 */
+    /* 订单创建类型≠手动创建：仅部分字段可编辑 */
     [data-source-restricted="true"] input.control:read-only,
     [data-source-restricted="true"] textarea.control:read-only,
     [data-source-restricted="true"] select.control:disabled { background:#f7f9fc; color:#64748b; border-color:#eef1f5; }
@@ -2905,9 +3086,10 @@
       const orderInfo = document.getElementById('orderInfoView');
       const statusField = document.getElementById('orderStatusField');
       if (!form || !orderInfo || !statusField) return;
-      const basicEditableLabels = new Set(['业务类型', '业务日期', '关联物流项目', '客户单号', '订单备注']);
+      const basicEditableLabels = new Set(['我方公司', '业务类型', '业务日期', '关联物流项目', '客户单号', '订单备注']);
       const productMetricLabels = new Set(['件数', '毛重', '体积', '标准数量']);
       const externalEditableLabels = ['业务员', '部门', '核算组', '公司', '经营单位', '业务类型'];
+      const modificationEditables = ['业务日期', '关联物流项目', '客户单号', '其他特殊要求'];
       const inSection = (control, id) => Boolean(control.closest('#' + id));
       const isDemandEditable = (control, label) => {
         if (inSection(control, 'organizationSection')) return true;
@@ -2918,7 +3100,7 @@
         if (inSection(control, 'customsServiceRequirementSection') || inSection(control, 'warehouseServiceRequirementSection')) return productMetricLabels.has(label);
         if (inSection(control, 'transportRequirementSection')) return true;
         if (inSection(control, 'costProfitSection')) return true;
-        if (inSection(control, 'contractSection')) return !['contractCreateFlag', 'contractTemplateSource', 'contractSignMethod', 'contractBodyType'].includes(control.id);
+        if (inSection(control, 'contractSettingsSection')) return !['contractCreateFlag', 'contractSignMethod', 'contractBodyType'].includes(control.id);
         return false;
       };
       const lockedControls = new WeakSet();
@@ -2933,20 +3115,28 @@
         }
       };
       const syncSourceTypeRules = () => {
-        const editableStatus = ['创建', '驳回'].includes(statusField.textContent.trim());
-        const source = form.querySelector('select[aria-label="订单创建方式"]')?.value || '';
-        const demandSource = editableStatus && source === '客户需求单';
+        const page = window.OrderDetailPage;
+        const modification = page?.editingVersion;
+        const editableStatus = !page?.historical && ['创建', '驳回'].includes(statusField.textContent.trim());
+        const source = form.querySelector('select[aria-label="订单创建类型"]')?.value || '';
+        const demandSource = editableStatus && !modification && source === '客户需求单';
         const restricted = editableStatus && source !== '手动创建' && !demandSource;
         document.body.dataset.orderReadonly = String(!editableStatus);
         if (form.dataset.sourceRestricted !== String(restricted)) form.dataset.sourceRestricted = String(restricted);
         if (form.dataset.demandOrderSource !== String(demandSource)) form.dataset.demandOrderSource = String(demandSource);
         const deleteButton = document.getElementById('deleteOrderBtn');
-        if (deleteButton) deleteButton.hidden = !(editableStatus && source === '手动创建');
-        orderInfo.querySelectorAll('input:not([type="hidden"]), select, textarea, .order-fee-route-trigger').forEach((control) => {
+        if (deleteButton) deleteButton.hidden = !(editableStatus && !modification && source === '手动创建');
+        const revokeButton = document.getElementById('deleteVersionBtn');
+        if (revokeButton && (!modification || !window.CustomerOrderVersions.canMaintain())) revokeButton.hidden = true;
+        orderInfo.querySelectorAll('input:not([type="hidden"]), select, textarea, .order-fee-route-trigger, [data-fee-action], [data-route-action], [data-service-product-edit], [data-service-product-remove], [data-delete-service-requirement], [data-add-service-requirement], [data-order-product-action]').forEach((control) => {
           const label = control.getAttribute('aria-label') || '';
-          const locked = !editableStatus ||
-            (demandSource && !isDemandEditable(control, label)) ||
-            (restricted && !externalEditableLabels.some((key) => label.includes(key)));
+          const nonManualField = modificationEditables.some((key) => label.includes(key)) ||
+            (control.closest('[data-fee-card="payable"]') !== null);
+          const sourceLocked = modification
+            ? (source === '手动创建' ? window.CustomerOrderVersions.fieldsToKeep.includes(label) : !nonManualField)
+            : (demandSource && !isDemandEditable(control, label)) ||
+              (restricted && !externalEditableLabels.some((key) => label.includes(key)));
+          const locked = !editableStatus || sourceLocked;
           setControlLocked(control, locked);
         });
       };
@@ -2963,7 +3153,10 @@
       const titleStatus = document.getElementById('orderTitleStatusField');
       if (!statusSource || !titleStatus) return;
       const syncTitleStatus = () => {
-        const value = statusSource.textContent.trim();
+        const value = window.PrototypeData.customerOrderDisplayStatus({
+          ...window.OrderDetailPage?.record,
+          status: statusSource.textContent.trim()
+        });
         titleStatus.textContent = value || '—';
         titleStatus.dataset.status = value;
         titleStatus.setAttribute('aria-label', '客户订单状态：' + (value || '未知'));

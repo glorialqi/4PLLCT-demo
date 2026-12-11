@@ -31,7 +31,7 @@
   const orderProductPickerClose = document.getElementById('orderProductPickerClose');
   const orderProductPickerCancel = document.getElementById('orderProductPickerCancel');
   const orderProductPickerConfirm = document.getElementById('orderProductPickerConfirm');
-  const orderSourceControl = document.querySelector('select[aria-label="订单创建方式"]');
+  const orderSourceControl = document.querySelector('select[aria-label="订单创建类型"]');
   const serviceProductEditor = document.getElementById('serviceProductEditor');
   const serviceProductEditorName = document.getElementById('serviceProductEditorName');
   const serviceProductEditorLimit = document.getElementById('serviceProductEditorLimit');
@@ -140,6 +140,7 @@
   const airSupplierOptions = ['华贸物流', '嘉里大通', '中外运空运', 'DHL', 'FedEx', '顺丰航空'];
   const airAgentOptions = ['华贸航空', '中外运空运', '嘉里大通', 'DHL', 'FedEx'];
   const airRouteOptions = ['上海—洛杉矶', '上海—法兰克福', '北京—纽约', '深圳—新加坡', '广州—阿姆斯特丹'];
+  const seaRouteOptions = ['东南亚', '印巴线', '日韩线', '中南美', '美加线', '红海波湾线', '中东', '地中海', '欧洲', '澳新', '非洲', '内贸', '中亚'];
   const airportOptions = ['上海浦东国际机场', '上海虹桥国际机场', '北京首都国际机场', '北京大兴国际机场', '深圳宝安国际机场', '广州白云国际机场', '香港国际机场', '洛杉矶国际机场', '法兰克福机场', '纽约肯尼迪机场', '新加坡樟宜机场', '阿姆斯特丹史基浦机场'];
   const airOperationOptions = ['出分单', '包板', '外排', '接货', '送货', '报关'];
   const portRegions = {
@@ -159,6 +160,7 @@
       type,
       shipmentCategory: categoriesForType(type)[0],
       shippingType: '国际航运',
+      seaRoute: '',
       airInternalOrderNo: '',
       airlineMasterNo: '',
       splitMode: '',
@@ -691,7 +693,8 @@
 
   function getSavedProductStateKey() {
     const orderNo = routePageParams.get('no');
-    if (orderNo && routePageParams.get('maintenance') !== '1') return 'ct:customerOrderProducts:' + orderNo;
+    if (routePageParams.get('history') === '1' || routePageParams.get('maintenance') === '1') return '';
+    if (orderNo) return 'ct:customerOrderProducts:' + orderNo;
     const creatingFromDemand = demandOrderSource && routePageParams.get('mode') === 'create';
     if (!isManualOrder() && !creatingFromDemand) return '';
     let entryId = history.state?.orderProductEntryId;
@@ -704,6 +707,8 @@
 
   const savedProductStateKey = getSavedProductStateKey();
   let state = normalizeState(loadState());
+  const savedExtraFields = state.extraFields;
+  delete state.extraFields;
   if (!Array.isArray(state.savedOrderProductIds)) {
     let saved;
     try {
@@ -721,7 +726,7 @@
     try {
       if (savedProductStateKey) savedState = sessionStorage.getItem(savedProductStateKey);
     } catch (error) { /* Fall back to the current record. */ }
-    const candidates = routePageParams.has('logisticsDemandNo')
+    const candidates = routePageParams.has('logisticsDemandNo') || window.__orderVersionRouteState && !window.__restoredOrderDraft
       ? [hiddenData?.value]
       : [window.__restoredOrderDraft?.fields?.['运输线路数据'], savedState, hiddenData?.value];
     for (const value of candidates) {
@@ -737,6 +742,7 @@
               type: normalizedType,
               shipmentCategory: categoriesForType(normalizedType).includes(route.shipmentCategory) ? route.shipmentCategory : categoriesForType(normalizedType)[0],
               shippingType: route.shippingType || '国际航运',
+              seaRoute: normalizedType === '水运' && route.shipmentCategory === '件杂' ? (route.seaRoute || '') : '',
               airInternalOrderNo: route.airInternalOrderNo || '',
               airlineMasterNo: route.airlineMasterNo || '',
               splitMode: route.splitMode || '',
@@ -1134,6 +1140,7 @@
         field('运输类型<span class="required">*</span>', '<select class="control" data-route-field="type" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '运输类型">' + selectOptions(typeOptions, route.type) + '</select>') +
         field('航运类型<span class="required">*</span>', '<select class="control" data-route-field="shippingType" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '航运类型"><option value="">请选择</option>' + selectOptions(['国际航运', '国内航运'], route.shippingType) + '</select>') +
         field('装运类别<span class="required">*</span>', '<select class="control" data-route-field="shipmentCategory" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '装运类别">' + selectOptions(categoriesForType(route.type), route.shipmentCategory) + '</select>') +
+        field('航线', '<select class="control" data-order-searchable data-route-field="seaRoute" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '航线"><option value="">请选择或搜索</option>' + selectOptions(seaRouteOptions, route.seaRoute) + '</select>') +
         field('起运港<span class="required">*</span>', portSelect('originPort', route.originPort), 'row-start') +
         field('起运港国别/省市', '<input class="control" data-route-field="originRegion" data-route-id="' + routeId + '" value="' + escapeHtml(portRegions[route.originPort] || '') + '" readonly>') +
         field('起运港联系人<span class="required">*</span>', '<input class="control" data-route-field="originContact" data-route-id="' + routeId + '" value="' + escapeHtml(route.originContact) + '" placeholder="请选择" aria-label="线路' + routeIndex + '起运港联系人">') +
@@ -1381,12 +1388,18 @@
   }
 
   function serviceInlineInputMarkup(options) {
-    const { value, max, field, routeId, itemId, productId, editable } = options;
-    return '<input class="control" type="number" min="0" step="0.01" value="' + escapeHtml(number(value)) + '" max="' + escapeHtml(number(max)) + '" data-service-inline-field="' + field + '" data-editor-target="route" data-route-id="' + escapeHtml(routeId) + '" data-item-id="' + escapeHtml(itemId) + '" data-product-id="' + escapeHtml(productId) + '" data-service-inline-max="' + escapeHtml(number(max)) + '" aria-label="' + escapeHtml(field) + '"' + (editable ? '' : ' readonly') + '>';
+    const { value, max, field, routeId, itemId, productId, editable, arrangedQty = 0 } = options;
+    const hintId = arrangedQty > 0 ? 'service-arranged-' + escapeHtml(routeId) + '-' + escapeHtml(itemId) : '';
+    const input = '<input class="control" type="number" min="0" step="0.01" value="' + escapeHtml(number(value)) + '" max="' + escapeHtml(number(max)) + '" data-service-inline-field="' + field + '" data-editor-target="route" data-route-id="' + escapeHtml(routeId) + '" data-item-id="' + escapeHtml(itemId) + '" data-product-id="' + escapeHtml(productId) + '" data-service-inline-max="' + escapeHtml(number(max)) + '" aria-label="' + escapeHtml(field) + '"' +
+      (hintId ? ' aria-describedby="' + hintId + '"' : '') + (editable ? '' : ' readonly') + '>';
+    if (!hintId) return input;
+    return '<label class="service-quantity-with-hint">' + input +
+      '<span class="service-quantity-hint" id="' + hintId + '">已安排 ' + escapeHtml(arrangedQty) + '</span></label>';
   }
 
   function itemsMarkup(route) {
     const editable = !orderRouteReadonly();
+    const showArranged = editable && window.OrderDetailPage?.editingVersion;
     const routeId = escapeHtml(route.id);
     const rows = (route.items || []).map((item) => {
       const product = findOrderProduct(transportServiceProductId(item)) || item;
@@ -1411,7 +1424,10 @@
         '<td><select class="control" disabled aria-label="毛重单位">' + selectOptions(['kg', '吨'], selection.grossWeightUnit) + '</select></td>' +
         '<td>' + serviceInlineInputMarkup({ value: selection.volume, max: product.volume, field: 'volume', routeId: route.id, itemId: item.id, productId, editable }) + '</td>' +
         '<td><select class="control" disabled aria-label="体积单位">' + selectOptions(['m³', 'CBM'], selection.volumeUnit) + '</select></td>' +
-        '<td>' + serviceInlineInputMarkup({ value: selection.standardQty, max: product.standardQty ?? product.count, field: 'standardQty', routeId: route.id, itemId: item.id, productId, editable }) + '</td>' +
+        '<td>' + serviceInlineInputMarkup({
+          value: selection.standardQty, max: product.standardQty ?? product.count, field: 'standardQty',
+          routeId: route.id, itemId: item.id, productId, editable, arrangedQty: showArranged ? number(item.arrangedQty) : 0
+        }) + '</td>' +
         '<td><select class="control" disabled aria-label="标准单位">' + selectOptions(['吨', '千克', '立方米', '件', '箱', '托', '桶', '台'], selection.standardUnit) + '</select></td>' +
         '<td><input class="control" value="' + escapeHtml(number(product.overRate)) + '" readonly aria-label="溢装率"></td>' +
         '<td><input class="control" value="' + escapeHtml(number(product.underRate)) + '" readonly aria-label="短装率"></td>' +
@@ -1734,7 +1750,9 @@
     state.savedOrderProductIds = state.orderProducts.map(orderProductId);
     syncHidden(false);
     try {
-      sessionStorage.setItem(savedProductStateKey, hiddenData.value);
+      const extraFields = Object.fromEntries(Array.from(pageScope.querySelectorAll('[data-order-extra-field]'),
+        (control) => [control.id, control.value]));
+      sessionStorage.setItem(savedProductStateKey, JSON.stringify({ ...state, extraFields }));
     } catch (error) {
       state.savedOrderProductIds = previousIds;
       syncHidden(false);
@@ -1760,22 +1778,9 @@
     if (orderRouteReadonly() || !hasSpecifiedTransportMode() || !['客户需求单', '手动创建'].includes(source)) return true;
 
     for (const route of state.routes) {
-      if (route.type !== '水运' || route.shipmentCategory !== '件杂') continue;
-      const { laycanStart, laycanEnd } = route;
-      let field = source === '客户需求单'
-        ? ['isCqd', 'directSailing', 'containsLashing', 'commissionRate'].find((key) => String(route[key] ?? '').trim() === '')
-        : undefined;
-      let message;
-      if (!field && (source === '客户需求单' || laycanStart || laycanEnd)) {
-        if (!laycanStart || !laycanEnd) {
-          field = laycanStart ? 'laycanEnd' : 'laycanStart';
-          message = '请填写完整的 laycan 日期区间。';
-        } else if (laycanStart > laycanEnd) {
-          field = 'laycanEnd';
-          message = 'laycan 结束日期须等于或晚于开始日期。';
-        }
-      }
-      if (!field) continue;
+      const issue = window.CustomerOrderVersions.breakbulkIssue(route, source);
+      if (!issue) continue;
+      const { field, message } = issue;
 
       if (route.collapsed && state.routes.length > 1) {
         route.collapsed = false;
@@ -1784,7 +1789,6 @@
       }
       const control = cardsHost.querySelector('[data-route-id="' + CSS.escape(route.id) + '"][data-route-field="' + field + '"]');
       if (control) {
-        message ||= (control.tagName === 'SELECT' ? '请选择' : '请填写') + control.getAttribute('aria-label') + '。';
         window.UIState.setFieldState(control, 'invalid', message);
         control.focus();
       }
@@ -2041,6 +2045,10 @@
       if (target.dataset.routeField === 'type') {
         const allowedCategories = categoriesForType(route.type);
         if (!allowedCategories.includes(route.shipmentCategory)) route.shipmentCategory = allowedCategories[0];
+      }
+      if (['type', 'shipmentCategory'].includes(target.dataset.routeField) &&
+          (route.type !== '水运' || route.shipmentCategory !== '件杂')) {
+        route.seaRoute = '';
       }
       if (target.dataset.routeField === 'origin') route.originRegion = locationRegions[route.origin] || route.originRegion;
       if (target.dataset.routeField === 'destination') route.destinationRegion = locationRegions[route.destination] || route.destinationRegion;
@@ -3395,6 +3403,16 @@
   };
 
   window.OrderRoutes = window.OrderRoutesValidation;
+  if (!window.__restoredOrderDraft && canEditOrderProducts() && savedExtraFields) {
+    pageScope.querySelectorAll('[data-order-extra-field]').forEach((control) => {
+      if (!Object.hasOwn(savedExtraFields, control.id)) return;
+      const value = savedExtraFields[control.id];
+      if (control instanceof HTMLSelectElement && !Array.from(control.options).some((option) => option.value === value)) {
+        control.add(new Option(value, value));
+      }
+      control.value = value;
+    });
+  }
   orderSourceControl?.addEventListener('change', () => {
     render();
     window.__syncSourceTypeRules?.();
