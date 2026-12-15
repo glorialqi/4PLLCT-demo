@@ -27,7 +27,20 @@
   const uploadBlock = section.querySelector('[data-contract-when="upload"]');
   const uploadLabel = uploadBlock.querySelector('label');
   const uploadButton = uploadBlock.querySelector('.contract-upload-btn');
+  const uploadName = uploadBlock.querySelector('.contract-upload-name');
+  const uploadHint = uploadBlock.querySelector('.contract-upload-hint');
   const contractRef = () => (window.OrderDetailPage && window.OrderDetailPage.contract) || null;
+  const orderDetail = document.documentElement.classList.contains('detail-mode') && !window.BookingPlanForm;
+  if (orderDetail) {
+    const source = window.OrderDetailPage?.record.versionSourceType;
+    section.hidden = !source || source === '手动创建';
+    contractControls.forEach((control) => {
+      if (control.tagName === 'SELECT') control.disabled = true;
+      else control.readOnly = true;
+    });
+    uploadButton.hidden = true;
+    uploadHint.hidden = true;
+  }
 
   const initialContract = contractRef() || {};
   const savedFields = window.__restoredOrderDraft?.fields || {};
@@ -78,7 +91,13 @@
     const state = readContractState();
     state.manualOffline = state.create === 'y' && state.body === 'manual_upload' && state.method === 'offline';
     const attachmentName = state.method === 'elb' ? '合同附件' : '合同正本附件';
-    uploadLabel.textContent = attachmentName + '上传';
+    uploadLabel.textContent = orderDetail ? attachmentName : attachmentName + '上传';
+    if (orderDetail) {
+      const agreement = contractRef();
+      const files = (agreement?.attachments || []).map((file) => file?.name).filter(Boolean);
+      uploadName.textContent = files.join('、') || (agreement?.originalAttached ? '已归档' : '暂无附件');
+      uploadName.classList.toggle('has-file', files.length > 0);
+    }
     uploadButton.dataset.toast = attachmentName + '选择未接入';
     whenNodes.forEach((node) => {
       const rule = CONTRACT_RULES[node.dataset.contractWhen];

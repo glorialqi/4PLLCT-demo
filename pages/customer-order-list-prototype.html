@@ -426,9 +426,9 @@
                 <div class="query-field"><label for="queryConsignmentNo">客户单号</label><input id="queryConsignmentNo" type="text" placeholder="请输入"></div>
                 <div class="query-field"><label for="queryBusinessType">业务类型</label><select id="queryBusinessType"><option value="">请选择</option><option>出口</option><option>进口</option><option>转口</option><option>内贸</option><option>境外内贸</option></select></div>
                 <div class="query-field"><label for="queryServiceScope">服务范围</label><select id="queryServiceScope"><option value="">请选择</option><option>运输</option><option>报关</option><option>仓储</option></select></div>
-                <div class="query-field advanced-field"><label for="queryOrderCreationMethod">订单创建类型</label><select id="queryOrderCreationMethod"><option value="">请选择</option><option>客户需求单</option><option>手动创建</option><option>SSP</option></select></div>
+                <div class="query-field advanced-field"><label for="queryOrderCreationMethod">订单创建类型</label><select id="queryOrderCreationMethod"><option value="">请选择</option><option>客户需求方案</option><option>客户需求单</option><option>手动创建</option><option>SSP</option></select></div>
                 <div class="query-field advanced-field"><label for="queryCreationSourceNo">创建来源单号</label><input id="queryCreationSourceNo" type="text" placeholder="请输入"></div>
-                <div class="query-field advanced-field"><label for="querySourceType">来源类型</label><select id="querySourceType"><option value="">请选择</option><option>手动创建</option><option>客户需求单</option><option>SSP</option></select></div>
+                <div class="query-field advanced-field"><label for="querySourceType">来源类型</label><select id="querySourceType"><option value="">请选择</option><option>手动创建</option><option>客户需求方案</option><option>SSP</option></select></div>
                 <div class="query-field advanced-field"><label for="queryVersionSourceNo">来源单号</label><input id="queryVersionSourceNo" type="text" placeholder="请输入完整单号"></div>
                 <div class="query-field advanced-field"><label for="queryHasNewVersion">是否存在新版本</label><select id="queryHasNewVersion"><option value="">请选择</option><option>是</option><option>否</option></select></div>
                 <div class="query-field advanced-field"><label for="queryArrangeStatus">安排状态</label><select id="queryArrangeStatus"><option value="">请选择</option><option>待安排</option><option>部分安排</option><option>已安排</option></select></div>
@@ -550,12 +550,11 @@
     </aside>
   </div>
 
-  <script src="../assets/customer-demand-data.js?v=20261208c"></script>
+  <script src="../assets/customer-demand-data.js?v=20261215h"></script>
   <script src="../assets/prototype-data.js?v=20261210d"></script>
   <script src="../assets/customer-order-logistics.js?v=20261203"></script>
-  <script src="../assets/customer-order-versions.js?v=20261211c"></script>
-  <script src="../assets/customer-order-new-version.js?v=20261211a"></script>
-  <script src="../assets/external-actions.js?v=20261211c"></script>
+  <script src="../assets/customer-order-versions.js?v=20261215l"></script>
+  <script src="../assets/customer-order-new-version.js?v=20261215i"></script>
 <script>
   (() => {
     const tbody = document.querySelector('#orderTable tbody');
@@ -567,14 +566,15 @@
       if (tab?.firstChild) tab.firstChild.textContent = '客户订单跟踪台账';
       document.querySelectorAll('.bulk-actions button:not(#exportOrdersBtn)').forEach((button) => { button.hidden = true; });
     }
-    const orderNos = [
+    const orderNos = new Set([
       ...window.CustomerOrderVersions.manualOrderNos(),
+      ...window.CustomerOrderVersions.externalOrderNos(),
       ...window.DemandData.listGeneratedOrderNos(),
       'FCO202612010001','FCO202612010002','FCO202612010003','FCO202612010004','FCO202612010005',
       'FCO202612010006','FCO202612010007','FCO202612010008','FCO202612010009','FCO202612010010',
       'FCO202612010011','FCO202612010012','FCO202612010013','FCO202612010014','FCO202612010015','FCO202612010016','FCO202612010017',
       'FCO202612010018', window.PrototypeData.fullComparisonOrderNo
-    ];
+    ]);
     const meta = {
       '创建': ['created', 'created'],
       '待审核': ['audit', 'pending'],
@@ -583,11 +583,12 @@
       '部分安排': ['partially-arranged', 'pending'],
       '已安排': ['arranged', 'running'],
       '已完结': ['completed', 'completed'],
+      '已作废': ['voided', 'voided'],
       '已取消': ['voided', 'voided']
     };
     const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     if (!tbody) return;
-    tbody.innerHTML = orderNos.map((no, index) => {
+    tbody.innerHTML = Array.from(orderNos, (no, index) => {
       const { active: record, pending } = window.CustomerOrderVersions.info(no);
       if (!record) return '';
       const displayStatus = window.PrototypeData.customerOrderDisplayStatus(record);
@@ -600,14 +601,16 @@
       const arrangeStatus = window.PrototypeData.customerOrderArrangementStatus(record);
       const contractStatus = record.contract?.status || '未生成';
       const confirmationStatus = window.PrototypeData.customerOrderConfirmationStatus(record);
+      const creationType = record.creationType || record.sourceType;
       const activeVersion = 'V' + record.orderVersion;
-      const hasNewVersion = Boolean(record.effectiveAt && pending);
+      const hasNewVersion = Boolean(pending && (record.effectiveAt || pending.versionSourceType === 'SSP'));
       const createdAt = '2026-12-01 ' + String(9 + Math.floor(index / 4)).padStart(2, '0') + ':' + String(10 + (index % 4) * 10).padStart(2, '0');
       const values = {
-        arrangeStatus, status: dataStatus, order: no, sourceType: record.creationType,
+        arrangeStatus, status: dataStatus, order: no, sourceType: creationType,
         sourceNo: record.creationSourceNo, versionSourceType: record.versionSourceType, versionSourceNo: record.versionSourceNo,
         customerType: record.customerType, project: record.projectNo, consignment: record.consignments?.[0],
-        orderStatus: record.status, confirmationStatus, contractStatus, origin: record.origin, destination: record.destination,
+        orderStatus: record.status, confirmationStatus, isPaused: record.isPaused ? 'true' : 'false', contractStatus, origin: record.origin, destination: record.destination,
+        contractNo: record.contract?.no, contractVersion: record.contract?.version,
         transportType: record.transportType, loadType: record.loadType, scheduled: qty(arranged),
         unscheduled: qty(Math.max(0, total - arranged)), creator: record.creator, createdAt: record.createdAt,
         modifiedBy: record.modifier || record.creator, modifiedAt: record.modifiedAt || record.createdAt,
@@ -620,8 +623,9 @@
         '<td class="sticky-order"><a class="order-link" href="customer-order-detail-prototype.html?no=' + encodeURIComponent(no) +
           '&from=' + (tracking ? 'customer-order-tracking' : 'customer-order-list') + '">' + esc(no) + '</a></td>' +
         '<td class="col-version">' + esc(activeVersion) + '</td>' +
-        '<td class="col-status"><span class="status-pill ' + statusClass + '">' + esc(displayStatus) + '</span></td>' +
-        '<td class="col-confirm"><span class="confirm-status ' + (confirmationStatus === '已确认' ? 'confirmed' : 'pending') + '">' + confirmationStatus + '</span></td>' +
+        '<td class="col-status"><span class="status-pill ' + statusClass + '">' + esc(displayStatus) + '</span>' +
+          (record.isPaused ? ' <span class="status-pill pending">已暂停</span>' : '') + '</td>' +
+        '<td class="col-confirm"></td>' +
         '<td class="col-customer">' + esc(record.customer) + '</td>' +
         '<td class="col-consignment customer-consignment-cell">' + esc(record.consignments?.[0] || '—') + '</td>' +
         '<td class="col-product">' + esc(record.goods) + '</td>' +
@@ -635,7 +639,7 @@
         '<td class="col-person">' + esc(record.sales) + '</td><td class="col-company">' + esc(record.company) + '</td><td class="col-department">' + esc(record.department) + '</td>' +
         '<td class="col-created"><div class="creator-info-cell"><span>' + esc(record.creator) + '</span><small>' + esc(record.createdAt || createdAt) + '</small></div></td>' +
         '<td class="col-person">' + esc(record.modifier || record.creator) + '</td><td class="col-time">' + esc(record.modifiedAt || record.createdAt) + '</td>' +
-        '<td class="col-source">' + esc(record.creationType) + '</td><td class="col-source col-source-no">' + esc(record.creationSourceNo || '—') + '</td>' +
+        '<td class="col-source">' + esc(creationType) + '</td><td class="col-source col-source-no">' + esc(record.creationSourceNo || '—') + '</td>' +
         '<td class="col-version-source">' + esc(record.versionSourceType) + '</td><td class="col-version-source-no">' + esc(record.versionSourceNo || '—') + '</td>' +
         '<td class="col-action"><div class="row-actions">' + (hasNewVersion ? '<button class="row-action row-action-link" type="button" aria-haspopup="dialog" data-view-new-version="' + esc(no) + '">' + (tracking ? '有修改单 · 查看' : '查看新版本') + '</button>' : '') + '</div></td>' +
       '</tr>';
@@ -678,7 +682,6 @@
           if (link) { link.textContent = item.order; link.href = 'customer-order-detail-prototype.html?no=' + item.order + '&from=customer-order-list'; }
           const check = row.querySelector('.row-check'); if (check) check.setAttribute('aria-label', '选择 ' + item.order);
           const status = row.querySelector('.col-status'); if (status) status.innerHTML = '<span class="status-pill unarranged">待安排</span>';
-          const confirm = row.querySelector('.col-confirm'); if (confirm) confirm.innerHTML = '<span class="confirm-status confirmed">已确认</span>';
           setText('.col-customer', item.customer);
           const consignment = row.querySelector('.col-consignment'); if (consignment) consignment.innerHTML = '<span class="ref-no" title="' + item.consignment + '">' + item.consignment + '</span>';
           setText('.col-product', item.product);
@@ -898,8 +901,8 @@
             arrangementStatus: row.dataset.arrangeStatus,
             serviceScope: serviceScopesFor(row)
           });
-          const sourceType = row.dataset.sourceType || '手动创建';
-          const canDelete = (status === 'created' || status === 'rejected') && row.dataset.version === 'V1.0' && sourceType === '手动创建';
+          const paused = row.dataset.isPaused === 'true';
+          const canDelete = row.dataset.version === 'V1.0' && rowAllows(row, 'remove');
           const anchor = actions.querySelector('.row-more-trigger');
 
           // 「删除」：仅 创建/驳回 且 来源类型=手动创建
@@ -916,26 +919,26 @@
           }
 
           let demandBtn = actions.querySelector('[data-fill-demand]');
-          if (needDemand && !demandBtn) {
+          if (!paused && needDemand && !demandBtn) {
             demandBtn = document.createElement('button');
             demandBtn.type = 'button';
             demandBtn.className = 'row-action';
             demandBtn.dataset.fillDemand = row.dataset.order;
             demandBtn.textContent = '填写物流需求';
             anchor ? actions.insertBefore(demandBtn, anchor) : actions.appendChild(demandBtn);
-          } else if (!needDemand && demandBtn) {
+          } else if ((paused || !needDemand) && demandBtn) {
             demandBtn.remove();
           }
 
           let arrangeBtn = actions.querySelector('[data-open-arrangement]');
-          if (needArrange && !arrangeBtn) {
+          if (!paused && needArrange && !arrangeBtn) {
             arrangeBtn = document.createElement('button');
             arrangeBtn.type = 'button';
             arrangeBtn.className = 'row-action';
             arrangeBtn.dataset.openArrangement = row.dataset.order;
             arrangeBtn.textContent = '发起物流安排';
             anchor ? actions.insertBefore(arrangeBtn, anchor) : actions.appendChild(arrangeBtn);
-          } else if (!needArrange && arrangeBtn) {
+          } else if ((paused || !needArrange) && arrangeBtn) {
             arrangeBtn.remove();
           }
 
@@ -967,7 +970,7 @@
             if (!['未创建', '未生成'].includes(contractStatus)) items.push(['查看合同', '查看 ' + row.dataset.order + ' 的合同']);
             menu.innerHTML = items.map((item) => '<button type="button" data-toast="' + item[1] + '">' + item[0] + '</button>').join('');
             if (hasDelegations) menu.insertAdjacentHTML('afterbegin', '<button type="button" data-view-order-delegations>查看物流安排</button>');
-            if (inFulfil && row.dataset.versionSourceType === '手动创建') {
+            if (rowAllows(row, 'maintain')) {
               menu.insertAdjacentHTML('beforeend', '<button type="button" data-order-maintain>版本维护</button>');
             }
           }
@@ -991,20 +994,22 @@
       const visibleRowChecks = () => rowChecks.filter((checkbox) => !checkbox.closest('tr').hidden);
       const checkedVisibleCount = () => visibleRowChecks().filter((checkbox) => checkbox.checked).length;
       // 批量按钮除勾选外，还需按所选订单的状态校验可用性
-      const bulkRules = {
-        '取消订单': (row) => ['待履约', '履约中'].includes(row.dataset.orderStatus),
-        '完结订单': (row) => ['待履约', '履约中'].includes(row.dataset.orderStatus),
-        '取消完结': (row) => row.dataset.orderStatus === '已完结',
-        '复制订单': () => true,
-        '合并/拆分订单': () => true
-      };
+      const bulkRules = { '取消订单': 'cancel', '完结订单': 'complete', '取消完结': 'reopen', '合并/拆分订单': 'maintain' };
+      const rowAllows = (row, action) => window.CustomerOrderVersions.actionAllowed({
+        versionSourceType: row.dataset.versionSourceType || row.dataset.sourceType,
+        status: row.dataset.orderStatus, orderConfirmationStatus: row.dataset.confirmationStatus,
+        orderVersion: row.dataset.version?.slice(1),
+        isPaused: row.dataset.isPaused === 'true'
+      }, action);
       const updateSelectionActions = () => {
         const checkedRows = visibleRowChecks().filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.closest('tr'));
         const count = checkedRows.length;
         selectionButtons.forEach((button) => {
           const rule = bulkRules[button.textContent.trim()];
-          const allowed = count > 0 && (!rule || checkedRows.every((row) => rule(row)));
+          const canEdit = !window.PrototypeAccess || window.PrototypeAccess.can('customerOrders.edit');
+          const allowed = canEdit && count > 0 && (!rule || checkedRows.every((row) => rowAllows(row, rule)));
           button.disabled = !allowed;
+          if (rule && document.body.dataset.orderTracking !== 'true') button.hidden = count > 0 && !allowed;
           button.title = count > 0 && rule && !allowed ? '所选订单中存在当前状态不允许该操作的单据' : '';
         });
         selectAll.checked = count > 0 && count === visibleRowChecks().length;
@@ -1013,9 +1018,6 @@
           const checkbox = row.querySelector('.row-check');
           row.classList.toggle('selected', !!checkbox?.checked && !row.hidden);
         });
-        if (window.parent !== window) {
-          window.parent.postMessage({ type: 'ct-internal-actions-changed' }, window.ExternalActions.targetOrigin);
-        }
       };
 
       const applyFilters = () => {
@@ -1304,6 +1306,8 @@
         button.addEventListener('click', () => {
           const action = button.textContent.trim();
           const selected = rows.filter((row) => !row.hidden && row.querySelector('.row-check')?.checked);
+          if (window.PrototypeAccess && !window.PrototypeAccess.can('customerOrders.edit')) return;
+          if (bulkRules[action] && (!selected.length || selected.some((row) => !rowAllows(row, bulkRules[action])))) return;
           if (['取消订单', '完结订单', '合并/拆分订单'].includes(action)) {
             const locked = selected.find((row) => window.CustomerOrderVersions.locked(row.dataset.order));
             if (locked) return showToast(locked.dataset.order + ' 存在进行中的修改单，无法' + action + '。');
@@ -1333,6 +1337,17 @@
         });
       });
       document.getElementById('mergeDrawerClose')?.addEventListener('click', closeMergeSplitDrawer);
+      tbody.addEventListener('click', (event) => {
+        const deleteAction = event.target.closest('[data-delete-order]');
+        if (deleteAction) {
+          const row = deleteAction.closest('tr[data-order]');
+          if (!rowAllows(row, 'remove') || (window.PrototypeAccess && !window.PrototypeAccess.can('customerOrders.edit'))) return;
+          if (!window.confirm('删除后订单不可恢复，确定删除该客户订单吗？')) return;
+          if (!window.CustomerOrderVersions.remove(row.dataset.order)) return showToast('订单删除失败，请刷新后重试。');
+          captureListState();
+          window.location.reload();
+        }
+      });
       tbody.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-view-new-version]');
         if (!trigger) return;
@@ -1409,7 +1424,10 @@
           const normalized = value === '已确认' ? '已确认' : '未确认';
           row.dataset.confirmationStatus = normalized;
           const cell = row.querySelector('.col-confirm');
-          if (cell) cell.innerHTML = '<span class="confirm-status ' + (normalized === '已确认' ? 'confirmed' : 'pending') + '">' + normalized + '</span>';
+          if (!cell) return;
+          cell.innerHTML = row.dataset.sourceType === '客户需求方案'
+            ? '<span class="confirm-status ' + (normalized === '已确认' ? 'confirmed' : 'pending') + '">' + normalized + '</span>'
+            : '<span class="empty-dash">—</span>';
         };
         const setContractStatus = (row, value) => {
           row.dataset.contractStatus = value;
@@ -1417,12 +1435,11 @@
           if (cell) cell.innerHTML = '<span class="contract-status">' + value + '</span>';
         };
         rows.forEach((row) => {
-          if (!row.dataset.confirmationStatus) {
-            const current = row.querySelector('.col-confirm .confirm-status')?.textContent.trim();
-            setConfirmationStatus(row, window.PrototypeData.customerOrderConfirmationStatus({
-              status: row.dataset.orderStatus, orderConfirmationStatus: current
-            }));
-          }
+          const status = row.dataset.confirmationStatus || window.PrototypeData.customerOrderConfirmationStatus({
+            status: row.dataset.orderStatus,
+            orderConfirmationStatus: row.querySelector('.col-confirm .confirm-status')?.textContent.trim()
+          });
+          setConfirmationStatus(row, status);
         });
         const demoRow = rows.find((row) => row.dataset.order === 'FCO202610270004');
         if (demoRow) {
@@ -1555,7 +1572,8 @@
         rows.forEach((row) => {
           if (row.querySelector('.col-crm-contract-no')) return;
           const currentStatus = (row.dataset.contractStatus || '').trim();
-          const status = CRM_CONTRACT_STATUS_OVERRIDES[row.dataset.order] || (currentStatus && currentStatus !== '--' ? currentStatus : '未创建');
+          const demoStatus = !row.dataset.contractNo && CRM_CONTRACT_STATUS_OVERRIDES[row.dataset.order];
+          const status = demoStatus || (currentStatus && currentStatus !== '--' ? currentStatus : '未创建');
           row.dataset.contractStatus = status;
           const contractCell = row.querySelector('.col-contract');
           if (contractCell) contractCell.innerHTML = '<span class="contract-status">' + status + '</span>';
@@ -1567,8 +1585,8 @@
             noCell.textContent = '--';
             versionCell.textContent = '--';
           } else {
-            noCell.textContent = 'CRM-' + row.dataset.order.replace(/^FCO|^CO-/, '');
-            versionCell.textContent = 'V1.0';
+            noCell.textContent = row.dataset.contractNo || 'CRM-' + row.dataset.order.replace(/^FCO|^CO-/, '');
+            versionCell.textContent = row.dataset.contractVersion || 'V1.0';
           }
           contractCell?.after(noCell, versionCell);
         });
@@ -1611,34 +1629,6 @@
       window.addEventListener('pageshow', (event) => {
         if (event.persisted) refreshVersions();
       });
-      if (document.body.dataset.orderTracking !== 'true') {
-        const selectedOrder = () => {
-          const selected = visibleRowChecks().filter((checkbox) => checkbox.checked);
-          return selected.length === 1 ? window.CustomerOrderVersions.info(selected[0].closest('tr').dataset.order).active : null;
-        };
-        window.ExternalActions.register({
-          group: 'internal-order',
-          channel: 'internal',
-          label: '内部自动触发动作',
-          toolbar: document.querySelector('.topbar-actions'),
-          buttonClass: 'btn',
-          getDocument: () => {
-            const order = selectedOrder();
-            return order ? { no: order.no, status: window.PrototypeData.customerOrderArrangementStatus(order) || order.status }
-              : { hint: '请在列表中勾选一张客户订单' };
-          },
-          actions: {
-            'order-sync-service-plan': {
-              enabled: () => Boolean(window.PrototypeData.customerOrderArrangementStatus(selectedOrder()))
-                && (!window.PrototypeAccess || window.PrototypeAccess.can('customerOrders.edit')),
-              run: () => {
-                const result = window.PrototypeData.syncServiceRequirementPlan(selectedOrder());
-                showToast(result.error || '同步成功');
-              }
-            }
-          }
-        });
-      }
       restoreListState();
       updateSelectionActions();
     })();

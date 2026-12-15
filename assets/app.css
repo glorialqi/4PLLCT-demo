@@ -286,6 +286,7 @@ svg { display: block; }
 .external-actions-item:hover:not(:disabled),
 .external-actions-item:focus-visible { color: var(--blue); background: var(--blue-soft); }
 .external-actions-item:disabled { color: #64748b; cursor: default; }
+.external-actions-item[hidden] { display: none; }
 .external-actions-local { position: relative; }
 .external-actions-local > summary { display: flex; list-style: none; cursor: pointer; }
 .external-actions-local > summary::-webkit-details-marker { display: none; }

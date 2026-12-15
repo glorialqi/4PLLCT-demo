@@ -32,6 +32,9 @@
   const orderProductPickerCancel = document.getElementById('orderProductPickerCancel');
   const orderProductPickerConfirm = document.getElementById('orderProductPickerConfirm');
   const orderSourceControl = document.querySelector('select[aria-label="订单创建类型"]');
+  const versionSource = () => window.OrderDetailPage?.record.versionSourceType ||
+    window.CustomerOrderVersions.normalizeSource(orderSourceControl?.value);
+  const customerName = () => pageScope.querySelector('[aria-label="客户"]')?.value || '';
   const serviceProductEditor = document.getElementById('serviceProductEditor');
   const serviceProductEditorName = document.getElementById('serviceProductEditorName');
   const serviceProductEditorLimit = document.getElementById('serviceProductEditorLimit');
@@ -79,6 +82,16 @@
     '航空': ['散货', '集装箱']
   };
   const categoriesForType = (type) => categoryOptionsByType[type] || categoryOptionsByType['汽运'];
+  const isWaterBreakbulk = (route) => route.type === '水运' && route.shipmentCategory === '件杂';
+  const freightFields = [
+    { key: 'freightPayer', label: '运输支付方式', legacyLabel: '运费支付方式', options: ['托运方支付', '承运方支付'] },
+    { key: 'freightPaidByUs', label: '是否由我司支付运费', options: ['是', '否'] },
+    { key: 'freightPaymentMethod', label: '付款方式', options: ['代收代付', '客户自结', '我司自结'] },
+    { key: 'freightInvoiceTitle', label: '开票抬头', readOnly: true },
+    { key: 'freightTerms', label: '运费条款', options: ['FIO', 'FILO', 'FLT', 'LIFO'] },
+    { key: 'freightCreditDays', label: '运费账期（天）' }
+  ];
+  const freightValue = (route, field) => field.readOnly ? customerName() : route[field.key] ?? '';
   const unitOptions = ['箱', '托', '桶', '台', '件'];
   const billedUnitOptions = ['吨', '立方米', '箱', '托'];
   const modeOptions = ['汽运（短驳集港）', '铁运（干线班列）', '水运（干线）', '航空（干线）', '汽运（末端配送）', '多式联运中转'];
@@ -692,6 +705,7 @@
   }
 
   function getSavedProductStateKey() {
+    if (window.BookingPlanForm) return '';
     const orderNo = routePageParams.get('no');
     if (routePageParams.get('history') === '1' || routePageParams.get('maintenance') === '1') return '';
     if (orderNo) return 'ct:customerOrderProducts:' + orderNo;
@@ -968,6 +982,19 @@
     return '<div class="order-route-field ' + (spanClass || '') + '"><label>' + label + '</label>' + control + '</div>';
   }
 
+  function freightFieldsMarkup(route, routeId, routeIndex) {
+    return freightFields.map((entry) => {
+      const { key, label, options, readOnly } = entry;
+      const value = freightValue(route, entry);
+      const attributes = ' class="control" data-route-freight data-route-field="' + key + '" data-route-id="' + routeId
+        + '" aria-label="线路' + routeIndex + label + '"';
+      const control = options
+        ? '<select' + attributes + ' data-order-searchable><option value="">请选择</option>' + selectOptions(options, options.includes(value) ? value : '') + '</select>'
+        : '<input' + attributes + (readOnly ? ' readonly' : ' type="number" min="0" step="1" placeholder="请输入"') + ' value="' + escapeHtml(value) + '">';
+      return field(label, control, 'ui-field');
+    }).join('');
+  }
+
   function routePlaceRegion(route, side) {
     const isOrigin = side === 'origin';
     const place = isOrigin ? route.origin : route.destination;
@@ -1117,18 +1144,18 @@
   function waterBreakbulkBodyMarkup(route) {
     const routeId = escapeHtml(route.id);
     const routeIndex = routeDisplayIndex(route);
-    const required = orderSourceControl?.value === '客户需求单';
+    const required = versionSource() === '客户需求方案';
     const requiredMark = required ? '<span class="required">*</span>' : '';
     const requiredAttr = required ? ' required' : '';
-    const selectRequirement = (key, label) => field(
-      label + requiredMark,
-      '<select class="control" data-route-field="' + key + '" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + label + '"' + requiredAttr + '><option value="">请选择</option>' + selectOptions(['是', '否'], route[key]) + '</select>',
+    const selectRequirement = (key, label, mandatory = required) => field(
+      label + (mandatory ? requiredMark : ''),
+      '<select class="control" data-order-searchable data-route-field="' + key + '" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + label + '"' + (mandatory ? requiredAttr : '') + '><option value="">请选择</option>' + selectOptions(['是', '否'], route[key]) + '</select>',
       'ui-field'
     );
     const dateInput = (key, label) => '<input class="control" type="date" data-route-field="' + key + '" data-route-id="' + routeId + '" value="' + escapeHtml(route[key]) + '" aria-label="线路' + routeIndex + 'laycan' + label + '"' + requiredAttr + '>';
     const noteField = (key, label, spanClass) => field(
       label,
-      '<textarea class="control" data-route-field="' + key + '" data-route-id="' + routeId + '" placeholder="请输入" aria-label="线路' + routeIndex + label + '">' + escapeHtml(route[key]) + '</textarea>',
+      '<textarea class="control" data-route-field="' + key + '" data-route-id="' + routeId + '"' + (key === 'specialNotes' ? '' : ' maxlength="256"') + ' placeholder="请输入" aria-label="线路' + routeIndex + label + '">' + escapeHtml(route[key]) + '</textarea>',
       spanClass
     );
     const portSelect = (fieldName, selected) => '<select class="control" data-route-field="' + fieldName + '" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + fieldName + '"><option value="">请选择</option>' + selectOptions(portOptions, selected) + '</select>';
@@ -1152,16 +1179,18 @@
         field('目的港联系方式', '<input class="control" data-route-field="destinationContactPhone" data-route-id="' + routeId + '" value="' + escapeHtml(route.destinationContactPhone) + '" placeholder="请选择" aria-label="线路' + routeIndex + '目的港联系方式">') +
         field('目的港码头', '<select class="control" data-route-field="destinationTerminal" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '目的港码头"><option value="">请选择</option>' + selectOptions(terminalOptions, route.destinationTerminal) + '</select>') +
         field('最迟装运期', '<input class="control" type="date" data-route-field="latestShipmentDate" data-route-id="' + routeId + '" value="' + escapeHtml(route.latestShipmentDate) + '" aria-label="线路' + routeIndex + '最迟装运期">', 'row-start') +
-        field('卸货条款', '<select class="control" data-route-field="dischargeTerms" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '卸货条款"><option value="">请选择</option>' + selectOptions(['FO', 'FI', 'FIO', 'LINER TERMS'], route.dischargeTerms) + '</select>') +
+        field('卸货条款', '<select class="control" data-order-searchable data-route-field="dischargeTerms" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '卸货条款"><option value="">请选择</option>' + selectOptions(['FO', 'FI', 'FIO', 'LINER TERMS', 'LO'], route.dischargeTerms) + '</select>') +
         selectRequirement('isCqd', '是否CQD') +
-        selectRequirement('directSailing', '是否直航') +
+        selectRequirement('directSailing', '是否直航', false) +
         selectRequirement('containsLashing', '是否含绑') +
         field('船证要求', '<input class="control" data-route-field="vesselCertificate" data-route-id="' + routeId + '" value="' + escapeHtml(route.vesselCertificate) + '" placeholder="请输入" aria-label="线路' + routeIndex + '船证要求">') +
         field('船龄要求', '<input class="control" data-route-field="vesselAge" data-route-id="' + routeId + '" value="' + escapeHtml(route.vesselAge) + '" placeholder="请输入" aria-label="线路' + routeIndex + '船龄要求">') +
-        field('佣金比例（%）' + requiredMark, '<input class="control" type="number" min="0" step="0.01" data-route-field="commissionRate" data-route-id="' + routeId + '" value="' + escapeHtml(route.commissionRate) + '" placeholder="请输入" aria-label="线路' + routeIndex + '佣金比例"' + requiredAttr + '>', 'ui-field') +
-        field('订舱经理', '<input class="control" data-route-field="bookingManager" data-route-id="' + routeId + '" value="' + escapeHtml(route.bookingManager) + '" placeholder="请输入" aria-label="线路' + routeIndex + '订舱经理">') +
+        field('佣金比例（%）', '<input class="control" type="number" min="0" step="0.01" data-route-field="commissionRate" data-route-id="' + routeId + '" value="' + escapeHtml(route.commissionRate) + '" placeholder="请输入" aria-label="线路' + routeIndex + '佣金比例">', 'ui-field') +
+        field('订舱经理', '<select class="control" data-order-searchable data-route-field="bookingManager" data-route-id="' + routeId + '" aria-label="线路' + routeIndex + '订舱经理"><option value="">请选择</option>' +
+          selectOptions([...new Set(['王静玲', '陈倚榕', '王经理', '赵磊', '李琛', '庄巧玲', route.bookingManager].filter(Boolean))], route.bookingManager) + '</select>') +
         field('laycan' + requiredMark, '<div class="order-date-range order-laycan-range" role="group" aria-label="laycan">' + dateInput('laycanStart', '开始日期') + '<span class="order-date-range-separator">至</span>' + dateInput('laycanEnd', '结束日期') + '</div>', 'ui-field') +
         field('邮件接收人+邮箱', '<div class="demand-email-recipient-box route-mail-recipient-box" data-route-mail-box><div class="demand-email-recipient-chips">' + mailChips + '</div><button class="demand-email-recipient-trigger" type="button" data-route-action="toggle-route-mail" data-route-id="' + routeId + '" aria-expanded="false">＋ 添加</button><div class="demand-email-recipient-popover route-mail-recipient-popover" data-route-mail-popover hidden><div class="demand-email-recipient-popover-fields"><input type="text" data-route-mail-name placeholder="姓名" aria-label="邮件接收人姓名"><input type="email" data-route-mail-email placeholder="邮箱" aria-label="邮件接收人邮箱"></div><div class="route-mail-error" data-route-mail-error></div><div class="demand-email-recipient-popover-actions"><button class="btn" type="button" data-route-action="cancel-route-mail" data-route-id="' + routeId + '">取消</button><button class="btn primary" type="button" data-route-action="confirm-route-mail" data-route-id="' + routeId + '">确定</button></div></div></div>', 'span-2') +
+        freightFieldsMarkup(route, routeId, routeIndex) +
         noteField('attachmentTerms', '附件条款', 'span-2') +
         noteField('bookingRemarks', '订舱备注', 'span-2') +
         noteField('specialNotes', '其他特殊要求', 'span-2') +
@@ -1171,7 +1200,7 @@
 
   function routeBodyMarkup(route) {
     if (!hasSpecifiedTransportMode()) return simplifiedRouteBodyMarkup(route);
-    if (route.type === '水运' && route.shipmentCategory === '件杂') return waterBreakbulkBodyMarkup(route);
+    if (isWaterBreakbulk(route)) return waterBreakbulkBodyMarkup(route);
     if (route.type === '水运' && route.shipmentCategory === '散货') return waterBulkBodyMarkup(route);
     if (route.type === '水运' && route.shipmentCategory === '集装箱') return waterContainerBodyMarkup(route);
     if (route.type === '航空') return airBodyMarkup(route);
@@ -1296,7 +1325,7 @@
   }
 
   function isManualOrder() {
-    return !demandOrderSource && orderSourceControl?.value === '手动创建';
+    return versionSource() === '手动创建';
   }
 
   function canEditOrderProducts() {
@@ -1740,6 +1769,7 @@
   function syncHidden(notify) {
     if (window.readAdditionalServiceRequirements) state.serviceRequirements = window.readAdditionalServiceRequirements();
     state.serviceScope = Array.from(pageScope.querySelectorAll('input[name="orderServiceScope"]:checked'), (control) => control.value);
+    state.routes.filter(isWaterBreakbulk).forEach((route) => { route.freightInvoiceTitle = customerName(); });
     hiddenData.value = JSON.stringify(state);
     if (notify) hiddenData.dispatchEvent(new Event('change', { bubbles: true }));
   }
@@ -1770,30 +1800,47 @@
   // 非创建/驳回状态一律只读（待审核、待履约、履约中、已完结、已取消）
   function orderRouteReadonly() {
     const status = currentOrderStatus();
-    return Boolean(status) && status !== '创建' && status !== '驳回';
+    return Boolean(window.OrderDetailPage?.record.isPaused || status && status !== '创建' && status !== '驳回');
+  }
+
+  function showRouteIssue(route, field, message) {
+    if (route.collapsed && state.routes.length > 1) {
+      route.collapsed = false;
+      activeRouteAnchorIndex = state.routes.indexOf(route);
+      render();
+    }
+    const control = cardsHost.querySelector('[data-route-id="' + CSS.escape(route.id) + '"][data-route-field="' + field + '"]');
+    if (control) {
+      window.UIState.setFieldState(control, 'invalid', message);
+      control.focus();
+    }
+    window.UIState.showFormAlert(pageScope, 'error', message);
+    return false;
+  }
+
+  function breakbulkFreightRoutes() {
+    if (orderRouteReadonly() || section.hidden || !hasSpecifiedTransportMode()) return [];
+    return state.routes.filter(isWaterBreakbulk);
+  }
+
+  function validateBreakbulkFreight() {
+    for (const route of breakbulkFreightRoutes()) {
+      const creditDays = route.freightCreditDays;
+      const creditControl = cardsHost.querySelector('[data-route-id="' + CSS.escape(route.id) + '"][data-route-field="freightCreditDays"]');
+      if (creditControl?.validity.badInput || (creditDays && (!Number.isInteger(Number(creditDays)) || Number(creditDays) < 0))) {
+        return showRouteIssue(route, 'freightCreditDays', '线路' + routeDisplayIndex(route) + '：运费账期请输入大于或等于 0 的整数天数。');
+      }
+    }
+    return true;
   }
 
   function validateBreakbulkRequirements() {
-    const source = orderSourceControl?.value;
-    if (orderRouteReadonly() || !hasSpecifiedTransportMode() || !['客户需求单', '手动创建'].includes(source)) return true;
+    if (orderRouteReadonly() || !hasSpecifiedTransportMode()) return true;
 
     for (const route of state.routes) {
-      const issue = window.CustomerOrderVersions.breakbulkIssue(route, source);
+      const issue = window.CustomerOrderVersions.breakbulkIssue(route, versionSource());
       if (!issue) continue;
-      const { field, message } = issue;
-
-      if (route.collapsed && state.routes.length > 1) {
-        route.collapsed = false;
-        activeRouteAnchorIndex = state.routes.indexOf(route);
-        render();
-      }
-      const control = cardsHost.querySelector('[data-route-id="' + CSS.escape(route.id) + '"][data-route-field="' + field + '"]');
-      if (control) {
-        window.UIState.setFieldState(control, 'invalid', message);
-        control.focus();
-      }
-      window.UIState.showFormAlert(pageScope, 'error', message || '请补充水运件杂线路的运输要求。');
-      return false;
+      return showRouteIssue(route, issue.field, issue.message || '请补充水运件杂线路的运输要求。');
     }
     return true;
   }
@@ -2233,7 +2280,17 @@
     const field = control.dataset.orderProductField;
     if (!product || !field || !canEditOrderProducts()) return;
     if (isManualOrder() || !orderProductMetricFields.has(field)) return;
+    const prior = Number(product[field]);
     setOrderProductField(product, field, control.value);
+    if (window.BookingPlanForm && state.routes.length === 1 && field === 'standardQty') {
+      const matches = state.routes[0].items.filter((item) => orderProductId(item) === orderProductId(product));
+      if (matches.length === 1 && Number(matches[0].standardQty) === prior) {
+        const item = matches[0];
+        setOrderProductField(item, field, control.value);
+        const linked = cardsHost.querySelector('[data-service-inline-field="standardQty"][data-product-id="' + CSS.escape(orderProductId(product)) + '"]');
+        if (linked) linked.value = control.value;
+      }
+    }
     syncOrderProductToRoutes(product);
     if (orderProductMetricFields.has(field)) {
       const id = CSS.escape(orderProductId(product));
@@ -3219,11 +3276,20 @@
     const feeRouteToggle = event.target.closest('[data-fee-route-toggle]');
     if (feeRouteToggle) { openFeeRouteMenu(feeRouteToggle); return; }
     const feeButton = event.target.closest('[data-fee-action]');
-    if (feeButton) { handleFeeAction(feeButton); return; }
+    if (feeButton) {
+      if (!orderRouteReadonly() && (isManualOrder() || window.BookingPlanForm)) handleFeeAction(feeButton);
+      return;
+    }
     const button = event.target.closest('[data-route-action]');
     if (button) handleAction(button);
   });
   pageScope.addEventListener('input', (event) => {
+    if (event.target.matches('[aria-label="客户"]')) {
+      cardsHost.querySelectorAll('[data-route-field="freightInvoiceTitle"]').forEach((input) => {
+        input.value = customerName();
+      });
+      syncHidden(false);
+    }
     if (event.target.matches('[data-route-mail-name], [data-route-mail-email]')) {
       const popover = event.target.closest('[data-route-mail-popover]');
       const error = popover?.querySelector('[data-route-mail-error]');
@@ -3394,6 +3460,7 @@
     validateReferences: () => validateReferencedItemQuantities(),
     validateSubmitReferences: () => validateSubmitReferences(),
     validateBreakbulkRequirements,
+    validateBreakbulkFreight,
     getLastError: () => window.__lastOrderReferenceError || '',
     getReferenceSummary: (routeId, itemId) => {
       const route = findRoute(routeId);
@@ -3428,6 +3495,15 @@
     state.routes = pendingReviewCoverageRoutes();
     activeRouteAnchorIndex = 0;
   }
+  const legacyDraft = window.__restoredOrderDraft?.fields;
+  const legacyRecord = window.OrderDetailPage?.record.formFields;
+  state.routes.filter(isWaterBreakbulk).forEach((route) => {
+    freightFields.forEach(({ key, label, legacyLabel = label }) => {
+      if (route[key] != null) return;
+      const value = legacyDraft?.[legacyLabel] ?? savedExtraFields?.[key] ?? legacyRecord?.[legacyLabel];
+      if (value != null) route[key] = value;
+    });
+  });
   render();
 })();
 

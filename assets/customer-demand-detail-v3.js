@@ -15,12 +15,16 @@
   const allowedStatuses = ['created', 'pending', 'received', 'rejected', 'completed'];
   const listedDemand = data.makeRows().find((row) => row.demandNo === demandNo);
   const storedDemand = data.readRecord(demandNo);
+  if (storedDemand?.withdrawn) {
+    leaveDetail(true);
+    return;
+  }
   const requestedStatus = listedDemand?.status || (allowedStatuses.includes(params.get('status'))
     ? params.get('status')
     : allowedStatuses.includes(document.body.dataset.demandStatus)
       ? document.body.dataset.demandStatus
       : 'received');
-  const savedReceipt = ['pending', 'received'].includes(requestedStatus) ? window.DemandData.readReceipt(demandNo) : null;
+  const savedReceipt = !storedDemand?.detail && ['pending', 'received'].includes(requestedStatus) ? window.DemandData.readReceipt(demandNo) : null;
   const $ = (id) => document.getElementById(id);
 
   const statusLabels = {
@@ -28,7 +32,7 @@
     pending: '待接收',
     received: '执行中',
     rejected: '已拒绝',
-    completed: '已完成'
+    completed: '完结'
   };
   const statusTones = {
     created: 'created',
@@ -37,12 +41,8 @@
     rejected: 'rejected',
     completed: 'done'
   };
-  const versionStatus = {
-    created: { label: '创建', tone: 'created' },
-    pending: { label: '待接收', tone: 'pending' },
-    received: { label: '已接收', tone: 'done' },
-    rejected: { label: '已拒绝', tone: 'rejected' }
-  };
+  const displayedVersionStatus = (version) =>
+    demand.status === 'completed' && version.version === demand.currentVersion ? 'completed' : version.status;
 
   function esc(value) {
     return ui.escapeHtml(value);
@@ -423,14 +423,14 @@
     contactEmailRecipients: [{ name: '崔孟妍', email: 'CMY@chinacnd.com' }, { name: '李娟', email: 'LJ@chinacnd.com' }],
     businessDate: '2026-12-01',
     serviceScopes: ['运输'],
-    serviceItems: '水运',
-    shippingCategories: '件杂',
+    serviceItems: ['水运'],
+    shippingCategories: ['件杂'],
     tradeTerms: 'FOB',
     origin: '--',
     destination: '--',
     pickupDate: '2026-08-18',
     deliveryDate: '2026-08-18',
-    serviceRequirement: '销售合同：测试 勿用 0714。固定日期交款，支付比例 100%；统一交货，最迟交货日期与最迟提货日期均为 2026-08-18 00:00:00。',
+    serviceRequirement: '国际水运件杂运输，商品按批安排装运。',
     transportRequirement: {
       originPort: '厦门',
       originRegion: '亚洲/中国',
@@ -457,19 +457,21 @@
       salesmanCompany: '厦门建发生生物流有限公司'
     },
     insurance: {
-      exempt: '否',
-      policyholder: '我司（供应商）',
-      deductible: '否'
+      exempt: '是',
+      policyholder: '',
+      deductible: ''
     },
     contractAgreement: {
       createContract: '是',
-      signMethod: '线下签约',
-      bodyType: '手动上传合同'
+      signMethod: 'E建签签约',
+      bodyType: '系统自动生成'
     },
     source: {
       type: '服务要求',
       system: 'SSP',
-      no: 'LR202612010001',
+      no: 'LSR202612010001',
+      supplier: '厦门建发生生物流有限公司',
+      merchant: '厦门建发生生物流主体商户',
       receiver: '曹占锋',
       receivedAt: '2026-12-01',
       rejector: '曹占锋',
@@ -575,6 +577,25 @@
   const dialog = $('actionDialog');
   let financeLoadingDone = false;
   let orderTableLoadingDone = false;
+  let historyVersionNo;
+
+  function captureVersion() {
+    const fieldNames = [
+      'customer', 'customerType', 'customerBusinessUnit', 'demandScene', 'contactName',
+      'contactPhone', 'contactEmail', 'contactEmailRecipients', 'ourCompany', 'businessDate',
+      'serviceScopes', 'serviceItems', 'shippingCategories', 'tradeTerms', 'bizType',
+      'serviceRequirement', 'transportRequirement', 'receiveOrg', 'insurance',
+      'contractAgreement', 'booking', 'lines'
+    ];
+    const fields = Object.fromEntries(fieldNames.map((key) => [key, demand[key]]));
+    const { type, system, no, supplier, merchant, attachments } = demand.source;
+    fields.source = { type, system, no, supplier, merchant, attachments };
+    return structuredClone({
+      fields,
+      quantities: Object.fromEntries(demand.lines.map((line) => [line.id, line.required])),
+      pickupDate: demand.pickupDate
+    });
+  }
 
   function applyStatusVariant() {
     const versionsTemplate = JSON.parse(JSON.stringify(demand.versions));
@@ -603,7 +624,7 @@
       Object.assign(demand, {
         customer: '', customerType: '', customerBusinessUnit: '', demandScene: '',
         contactName: '', contactPhone: '', contactEmail: '', contactEmailRecipients: [],
-        businessDate: '', serviceScopes: [], serviceItems: '', shippingCategories: '',
+        businessDate: '', serviceScopes: [], serviceItems: [], shippingCategories: [],
         tradeTerms: '', origin: '', destination: '', pickupDate: '', deliveryDate: '',
         serviceRequirement: '', transportRequirement: {}, insurance: {}, contractAgreement: {},
         booking: {}, lines: [],
@@ -745,12 +766,20 @@
     const pending = listedDemand.pendingVersion;
     const current = demand.versions[0];
     current.version = listedDemand.version;
-    current.snapshot = { quantities: Object.fromEntries(demand.lines.map((line) => [line.id, line.required])), pickupDate: demand.pickupDate };
     demand.currentVersion = current.version;
     demand.versions = [current];
+    if (listedDemand.dispatchedAt) {
+      const at = listedDemand.dispatchedAt;
+      Object.assign(demand.system, { createdAt: at, updatedAt: at, createdBy: 'SSP', updatedBy: 'SSP' });
+      demand.businessDate = listedDemand.createdDate;
+      Object.assign(current, { submittedAt: at, submittedBy: 'SSP' });
+      demand.timeline = [{ time: at, title: '股份订舱单已下发', text: 'SSP 下发租船订舱单，进入待接收。' }];
+    }
     if (pending) {
       current.status = 'received';
       current.effectiveAt = listedDemand.receivedAt;
+      current.handledBy = demand.source.receiver;
+      current.snapshot = captureVersion();
       const changedFields = new Map(pending.fieldGroups.flatMap((group) => group.fields.map(([label, , value]) => [label, value])));
       const lines = pending.products.filter((product) => product.version.startsWith(pending.version)).map((product, index) => {
         const existing = demand.lines.find((line) => line.name === product.name);
@@ -779,15 +808,22 @@
           }
         }
       });
+    } else current.snapshot = captureVersion();
+  }
+  if (storedDemand?.detail) {
+    const seed = demandNo === 'XQ202610280031' ? captureVersion() : null;
+    Object.assign(demand, storedDemand.detail);
+    const first = demand.versions[0];
+    if (seed && first?.version === 'V1' && demand.currentVersion !== 'V1' && !first.snapshot?.fields) {
+      first.snapshot = { ...seed, ...first.snapshot };
     }
   }
-  if (storedDemand?.detail) Object.assign(demand, storedDemand.detail);
-  demand.paused = demand.paused === true || demand.paused === '是';
+  demand.source.no = data.bookingSourceNo(demand.source.system, demand.source.no);
   if (storedDemand?.rejection) {
     const { at, by, reason } = storedDemand.rejection;
     Object.assign(demand.source, { rejectedAt: at, rejector: by, rejectionReason: reason });
     const version = demand.versions.at(-1);
-    Object.assign(version, { status: 'rejected', handledBy: by, rejectionReason: reason });
+    Object.assign(version, { status: 'rejected', handledBy: by, rejectedAt: at, rejectionReason: reason });
     demand.timeline.push({ time: at, title: '租船订舱单已拒绝', text: by + '拒绝：' + reason });
   }
 
@@ -821,6 +857,48 @@
     return demand.versions.find((version) => version.version === demand.currentVersion) || null;
   }
 
+  function latestVersion() {
+    return demand.versions.at(-1);
+  }
+
+  function historicalVersion() {
+    return historyVersionNo
+      ? demand.versions.find((version) => version.version === historyVersionNo && version !== latestVersion())
+      : undefined;
+  }
+
+  function displayedVersion() {
+    return historicalVersion() || latestVersion();
+  }
+
+  function hasIncompleteHistory(version) {
+    return version && version === historicalVersion() && version.version !== effectiveVersionNo()
+      && !version.snapshot?.fields;
+  }
+
+  function versionOverview(version) {
+    const snapshot = version?.snapshot;
+    if (hasIncompleteHistory(version)) {
+      const { type, system, no } = demand.source;
+      const quantities = snapshot?.quantities || {};
+      const lines = Object.entries(quantities).map(([id, required]) => {
+        const product = demand.lines.find((line) => line.id === id);
+        return { id, required, name: product?.name || id, unit: product?.unit };
+      });
+      return { source: { type, system, no }, lines };
+    }
+    const fields = snapshot?.fields || {};
+    return {
+      ...demand,
+      ...fields,
+      source: { ...demand.source, ...fields.source },
+      pickupDate: snapshot?.pickupDate ?? demand.pickupDate,
+      lines: (fields.lines || demand.lines).map((line) => ({
+        ...line, required: Number(snapshot?.quantities?.[line.id] ?? line.required)
+      }))
+    };
+  }
+
   function effectiveVersions() {
     return demand.versions.filter((version) => version.status === 'received');
   }
@@ -828,6 +906,10 @@
   function latestReceivedVersion() {
     const versions = effectiveVersions();
     return versions.length ? versions[versions.length - 1].version : '--';
+  }
+
+  function effectiveVersionNo() {
+    return demand.status === 'completed' ? demand.currentVersion : latestReceivedVersion();
   }
 
   function pendingVersion() {
@@ -869,26 +951,27 @@
     if (node) node.textContent = value == null || value === '' ? '--' : value;
   }
 
-  function renderSource() {
-    const source = demand.source;
+  function renderSource(overview, version) {
+    const source = overview.source;
     const isSsp = source.system === 'SSP';
-    const sourceType = isSsp ? 'SSP' : '手动创建';
-    const sourceNumber = isSsp ? (source.no ?? '') : '';
+    const sourceType = isSsp ? '订舱单' : '手动创建';
+    const sourceNumber = isSsp ? data.bookingSourceNo(source.system, source.no) : '';
     setText('sourceTypeValue', sourceType);
     setText('createSourceTypeValue', sourceType);
-    $('sourceNumberValue').textContent = sourceNumber;
-    $('createSourceNumberValue').textContent = sourceNumber;
-    const pausedLabel = demand.paused ? '是' : '否';
-    setText('pausedValue', pausedLabel);
-    setText('createPausedValue', pausedLabel);
-    const isRejected = demand.status === 'rejected';
-    const handler = isRejected ? (source.rejector || '') : (source.receiver || '');
-    const handledAt = isRejected ? (source.rejectedAt || '') : (source.receivedAt || '');
+    setText('sourceNumberValue', sourceNumber);
+    setText('createSourceNumberValue', sourceNumber);
+    setText('sourceSystemValue', source.system);
+    setText('stopPlansValue', hasIncompleteHistory(version) ? '' : demand.source.stopsReceivingPlans ? '是' : '否');
+    const isRejected = version?.status === 'rejected';
+    const handler = version?.handledBy && version.handledBy !== '--' ? version.handledBy
+      : isRejected ? source.rejector : version?.status === 'received' ? source.receiver : '';
+    const handledAt = isRejected ? version.rejectedAt || (demand.status === 'rejected' ? source.rejectedAt : '')
+      : version?.effectiveAt;
     if ($('sourceHandlerLabel')) $('sourceHandlerLabel').textContent = '接收/拒绝人';
     if ($('sourceHandledAtLabel')) $('sourceHandledAtLabel').textContent = '接收/拒绝时间';
-    if ($('overviewHandledBy')) $('overviewHandledBy').textContent = handler;
-    if ($('overviewHandledAt')) $('overviewHandledAt').textContent = handledAt;
-    const rejectionText = isRejected ? (source.rejectionReason || '') : '';
+    setText('overviewHandledBy', handler);
+    setText('overviewHandledAt', handledAt);
+    const rejectionText = isRejected ? (version.rejectionReason || source.rejectionReason || '暂无拒绝记录') : '暂无拒绝记录';
     if ($('rejectionRecord')) { $('rejectionRecord').textContent = rejectionText; $('rejectionRecord').title = rejectionText; }
     $('sourceAttachmentList').innerHTML = (source.attachments || []).length
       ? source.attachments.map((item) => attachmentButton(item, 'is-compact')).join('')
@@ -915,52 +998,52 @@
 
   function renderSystemInfo() {
     const system = demand.system || {};
-    const version = currentVersion();
+    const version = displayedVersion();
     setText('systemCreatedBy', system.createdBy);
     setText('systemCreatedAt', system.createdAt);
     setText('systemUpdatedBy', system.updatedBy);
     setText('systemUpdatedAt', system.updatedAt);
-    setText('systemVersion', demand.currentVersion);
+    setText('systemVersion', data.bookingVersionLabel(version?.version || demand.currentVersion));
     setText('systemEffectiveAt', version && version.effectiveAt);
   }
 
-  function renderDemandInfoValues() {
-    setText('staticCustomerValue', demand.customer);
-    const receivedOrg = demand.status === 'pending' ? {} : (demand.receiveOrg || {});
-    setText('staticOurCompanyValue', demand.ourCompany);
+  function renderDemandInfoValues(overview = versionOverview(displayedVersion())) {
+    setText('staticCustomerValue', overview.customer);
+    const receivedOrg = displayedVersion()?.status === 'pending' && latestReceivedVersion() === '--' ? {} : (overview.receiveOrg || {});
+    setText('staticOurCompanyValue', overview.ourCompany);
     setText('receiveOrgSalespersonValue', receivedOrg.salesperson);
     setText('receiveOrgDepartmentValue', receivedOrg.department);
     setText('receiveOrgBusinessUnitValue', receivedOrg.businessUnit);
     setText('receiveOrgAccountingGroupValue', receivedOrg.accountingGroup);
     setText('receiveOrgCompanyValue', receivedOrg.salesmanCompany);
-    setText('receiveOrgHint', demand.status === 'pending' ? '接收时录入' : '已由接收人录入');
-    const insurance = demand.insurance || {};
+    setText('receiveOrgHint', overview.status === 'pending' ? '接收时录入' : '已由接收人录入');
+    const insurance = overview.insurance || {};
     setText('staticInsuranceExemptValue', insurance.exempt);
     setText('staticPolicyholderValue', insurance.policyholder);
     setText('staticDeductibleValue', insurance.deductible);
-    setText('staticCustomerTypeValue', demand.customerType);
-    setText('staticCustomerBusinessUnitValue', demand.customerBusinessUnit);
-    setText('staticContactValue', demand.contactName);
-    setText('staticPhoneValue', demand.contactPhone);
-    setText('staticContactEmailValue', demand.contactEmail);
-    const contactRecipients = Array.isArray(demand.contactEmailRecipients) ? demand.contactEmailRecipients : [];
+    setText('staticCustomerTypeValue', overview.customerType);
+    setText('staticCustomerBusinessUnitValue', overview.customerBusinessUnit);
+    setText('staticContactValue', overview.contactName);
+    setText('staticPhoneValue', overview.contactPhone);
+    setText('staticContactEmailValue', overview.contactEmail);
+    const contactRecipients = Array.isArray(overview.contactEmailRecipients) ? overview.contactEmailRecipients : [];
     $('staticEmailValue').innerHTML = contactEmailRecipientsMarkup(contactRecipients);
-    setText('staticDemandSceneValue', demand.demandScene);
-    setText('staticBusinessDateValue', demand.businessDate);
-    setText('staticTradeTypeValue', demand.tradeTerms);
-    setText('serviceRequirementValue', demand.serviceRequirement);
-    const serviceScopeSelect = $('staticServiceScopeSelect');
-    if (serviceScopeSelect) serviceScopeSelect.value = (demand.serviceScopes || [])[0] || '';
-    const agreement = demand.contractAgreement || {};
+    setText('staticDemandSceneValue', overview.demandScene);
+    setText('staticBusinessDateValue', overview.businessDate);
+    setText('staticTradeTypeValue', overview.tradeTerms);
+    setText('serviceRequirementValue', overview.serviceRequirement);
+    const serviceScopes = data.selectionValues(overview.serviceScopes);
+    const hasTransport = serviceScopes.includes('运输');
+    const transportTypes = hasTransport ? data.selectionValues(overview.serviceItems) : [];
+    const shippingCategories = hasTransport ? data.selectionValues(overview.shippingCategories) : [];
+    setReadOnlySelection('staticServiceScopeValue', serviceScopes);
+    setReadOnlySelection('staticServiceItemsValue', transportTypes);
+    setReadOnlySelection('staticShippingCategoriesValue', shippingCategories);
+    const agreement = overview.contractAgreement || {};
     setText('staticContractSignMethodValue', agreement.signMethod);
     setText('staticContractBodyTypeValue', agreement.bodyType);
 
-    const hasTransport = (demand.serviceScopes || []).includes('运输');
-    const hasWaterTransport = hasTransport && demand.serviceItems === '水运';
-    setText('staticServiceItemsValue', hasTransport ? demand.serviceItems : '--');
-    setText('staticShippingCategoriesValue', hasTransport ? demand.shippingCategories : '--');
-
-    const transport = demand.transportRequirement || {};
+    const transport = overview.transportRequirement || {};
     setText('staticOriginPortValue', transport.originPort);
     setText('staticOriginRegionValue', transport.originRegion);
     setText('staticOriginContactValue', transport.originContact);
@@ -977,23 +1060,29 @@
     setText('staticVesselCertificateValue', transport.vesselCertificateRequirement);
     setText('staticTransportVesselAgeValue', transport.vesselAgeRequirement);
     setText('staticCommissionRateValue', transport.commissionRate == null ? '--' : transport.commissionRate + '%');
-    const showWaterBulk = hasWaterTransport && demand.shippingCategories === '件杂';
+    const showWaterBulk = data.isWaterBreakbulk(transportTypes, shippingCategories);
     if ($('staticBookingExtensionSection')) $('staticBookingExtensionSection').hidden = false;
     if ($('staticWaterTransportFields')) $('staticWaterTransportFields').hidden = !showWaterBulk;
 
-    const booking = demand.booking || {};
+    const booking = overview.booking || {};
     if ($('bookingExtensionTextDisplay')) $('bookingExtensionTextDisplay').value = booking.text || bookingExtensionContent(booking);
   }
-  function renderOverviewLines() {
-    $('overviewLineBody').innerHTML = demand.lines.length
-      ? demand.lines.map((line) =>
+  function renderOverviewLines(overview = versionOverview(displayedVersion())) {
+    const plans = data.makeRows().find((row) => row.demandNo === demand.no)?.plans || [];
+    const metrics = data.planMetrics(overview.lines.map((line) => ({ ...line, qty: line.required })), plans);
+    const progressLabels = { none: '未生成', partial: '部分生成', complete: '已全部生成' };
+    setText('bookingProgressValue', progressLabels[data.planProgress(metrics)]);
+    $('overviewLineBody').innerHTML = metrics.length
+      ? metrics.map((line) =>
         '<tr><td><strong>' + esc(line.name) + '</strong></td>' +
         '<td><span class="truncate-cell" title="' + esc(line.description) + '">' + esc(line.description) + '</span></td>' +
         '<td class="num">' + line.required + '</td><td>' + esc(line.unit) + '</td>' +
+        '<td class="num">' + line.covered + '</td><td class="num">' + line.remaining + '</td>' +
         '<td><span class="truncate-cell" title="' + esc(line.pieceWeightDescription || '') + '">' + esc(line.pieceWeightDescription || '--') + '</span></td>' +
         '<td><span class="truncate-cell" title="' + esc(line.specDimensions || line.spec) + '">' + esc(line.specDimensions || line.spec) + '</span></td>' +
         '<td><span class="truncate-cell" title="' + esc(line.layerHeightDescription || '') + '">' + esc(line.layerHeightDescription || '--') + '</span></td>' +
-        '<td class="num">' + line.overRate + '%</td><td class="num">' + line.underRate + '%</td>' +
+        '<td class="num">' + (line.overRate == null ? '--' : line.overRate + '%') + '</td>' +
+        '<td class="num">' + (line.underRate == null ? '--' : line.underRate + '%') + '</td>' +
         '<td class="num">' + (line.goodsValueUnitPrice == null ? '--' : amountText(line.goodsValueUnitPrice)) + '</td>' +
         '<td class="num">' + (line.goodsValueAmount == null ? '--' : amountText(line.goodsValueAmount)) + '</td>' +
         '<td>' + esc(line.goodsValueCurrency || '--') + '</td>' +
@@ -1003,7 +1092,7 @@
         '<td>' + esc(line.tradeContractType) + '</td>' +
         '<td><span class="truncate-cell" title="' + esc(line.nameEn || '') + '">' + esc(line.nameEn || '--') + '</span></td></tr>'
       ).join('')
-      : emptyRow(17, '暂无需求商品');
+      : emptyRow(19, '暂无需求商品');
   }
 
   function renderProgress() {
@@ -1020,32 +1109,37 @@
 
   function renderHeader() {
     setText('headerDemandNo', demand.no);
-    const state = demand.status;
-    $('headerStatusBadge').textContent = statusLabels[demand.status];
-    $('headerStatusBadge').className = 'status ' + statusTones[demand.status];
-    document.title = '租船订舱单详情 · ' + statusLabels[demand.status];
+    const history = historicalVersion();
+    const version = history || latestVersion();
+    const state = history ? displayedVersionStatus(history) : demand.status;
+    setText('headerDemandVersion', data.bookingVersionLabel(version?.version || demand.currentVersion));
+    $('headerStatusBadge').textContent = statusLabels[state];
+    $('headerStatusBadge').className = 'status ' + statusTones[state];
+    document.title = '租船订舱单详情 · ' + statusLabels[state];
+    $('historyVersionBanner').hidden = !history;
+    if (history) {
+      const effective = history.version === effectiveVersionNo() ? ' · 当前生效版' : '';
+      const dataNotice = hasIncompleteHistory(history) ? ' · 仅保留部分历史字段' : '';
+      setText('historyVersionNotice', '正在查看 ' + data.bookingVersionLabel(history.version) + effective + '（只读）' + dataNotice);
+    }
 
-    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn', 'startCustomerOrderBtn', 'pauseDemandBtn', 'resumeDemandBtn'].forEach((id) => {
+    const planReceptionNotice = $('bookingPlanReceptionNotice');
+    planReceptionNotice.hidden = Boolean(history) || state !== 'received' || !demand.source.stopsReceivingPlans;
+
+    ['saveCreatedBtn', 'submitCreatedBtn', 'deleteCreatedBtn', 'rejectPendingBtn', 'receivePendingBtn'].forEach((id) => {
       if ($(id)) $(id).hidden = true;
     });
 
-    if (state === 'created') {
+    if (!history && state === 'created') {
       if ($('saveCreatedBtn')) $('saveCreatedBtn').hidden = false;
       if ($('submitCreatedBtn')) $('submitCreatedBtn').hidden = false;
       if ($('deleteCreatedBtn')) $('deleteCreatedBtn').hidden = false;
-    } else if (state === 'pending') {
+    } else if (!history && state === 'pending') {
       if ($('rejectPendingBtn')) $('rejectPendingBtn').hidden = false;
       if ($('receivePendingBtn')) $('receivePendingBtn').hidden = false;
-    } else if (state === 'received') {
-      if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').hidden = false;
-      if (demand.paused) $('resumeDemandBtn').hidden = false;
-      else $('pauseDemandBtn').hidden = false;
     }
 
-    const orderCount = data.makeRows().find((item) => item.demandNo === demand.no)?.orderCount || 0;
-    $('viewCustomerOrdersBtn').hidden = state === 'created' || orderCount === 0;
-
-    const canViewHistory = state !== 'created' && demand.versions.length > 1;
+    const canViewHistory = demand.versions.length > 1;
     $('historyBtn').hidden = !canViewHistory;
   }
   function orderContractAttachmentsMarkup(order) {
@@ -1136,7 +1230,7 @@
       demandNo: demand.no,
       products: (order.products || []).map((product) => product.name),
       qty: order.qty,
-      loadType: (demand.shippingCategories && demand.shippingCategories[0]) || order.transport.cargoCategory || '件杂货',
+      loadType: order.transport.cargoCategory || data.selectionValues(demand.shippingCategories)[0] || '件杂货',
       pickupDate: demand.pickupDate,
       createdAt: order.createdAt,
       logisticsDemands: order.logisticsDemands || []
@@ -1195,7 +1289,7 @@
   function renderOrderList() {
     $('orderCountLabel').textContent = demand.orders.length + ' 单';
     if (!demand.orders.length) {
-      $('orderListBody').innerHTML = emptyRow(4, '尚未生成客户订单。需求接收后可通过“发起客户订单”继续安排。');
+      $('orderListBody').innerHTML = emptyRow(4, '尚未生成客户订单。提交客户需求方案后自动生成。');
       return;
     }
     const embeddedParam = ui.embedded ? '&embed=1' : '';
@@ -1319,19 +1413,19 @@
     if (!body) return;
     const versions = historyVersions().slice().sort((a, b) => Number(b.version.slice(1)) - Number(a.version.slice(1)));
     body.innerHTML = versions.map((version) => {
-      const isCurrent = version.version === demand.currentVersion && version.status === 'received';
+      const isCurrent = version.version === effectiveVersionNo() && ['received', 'completed'].includes(version.status);
       const isCurrentDraft = version.version === demand.currentVersion && version.status === 'created';
-      const meta = versionStatus[version.status];
-      const displayMeta = version.status === 'received' && !isCurrent
-        ? { label: '历史版本', tone: 'closed' }
-        : meta;
+      const state = displayedVersionStatus(version);
       let marker = '';
       if (isCurrent) marker = '<span class="demand-version-current">' + (demand.status === 'completed' ? '最终版本' : '当前有效') + '</span>';
+      if (state === 'received' && !isCurrent) marker = '<span class="demand-version-current">历史版本</span>';
       if (isCurrentDraft) marker = '<span class="demand-version-current">当前版本</span>';
-      return '<tr><td><span class="version-chip">' + esc(version.version) + '</span>' + marker + '</td>' +
+      return '<tr><td><span class="version-chip">' + esc(data.bookingVersionLabel(version.version)) + '</span>' + marker + '</td>' +
         '<td>' + esc(version.type) + '</td><td>' + esc(version.changeNo) + '</td>' +
-        '<td>' + statusTag(displayMeta.label, displayMeta.tone) + '</td><td>' + esc(version.submittedAt) + '</td>' +
-        '<td>' + esc(version.handledBy) + '</td><td>' + esc(version.effectiveAt) + '</td></tr>';
+        '<td>' + statusTag(statusLabels[state], statusTones[state]) + '</td><td>' + esc(version.submittedAt) + '</td>' +
+        '<td>' + esc(version.handledBy) + '</td><td>' + esc(version.effectiveAt) + '</td>' +
+        '<td><button type="button" class="btn link" data-view-demand-version="' + esc(version.version) + '" aria-label="查看 ' +
+        esc(data.bookingVersionLabel(version.version)) + ' 数据">查看</button></td></tr>';
     }).join('');
   }
 
@@ -1345,15 +1439,19 @@
     ).join('');
   }
 
-  function renderAll() {
+  function renderAll(refreshDraft = true) {
+    if (historyVersionNo && !historicalVersion()) historyVersionNo = undefined;
+    const version = displayedVersion();
+    const overview = versionOverview(version);
     renderHeader();
-    renderSource();
-    renderDemandInfoValues();
+    renderSource(overview, version);
+    renderDemandInfoValues(overview);
     renderSystemInfo();
-    renderOverviewLines();
+    renderOverviewLines(overview);
     renderVersions();
     renderTimeline();
-    syncCreateSections();
+    syncCreateSections(refreshDraft);
+    bookingPlans.render();
   }
 
   function setActiveButton(buttons, activeButton) {
@@ -1405,8 +1503,8 @@
   }
 
 
-  function syncCreateSections() {
-    const isCreated = demand.status === 'created';
+  function syncCreateSections(refreshDraft) {
+    const isCreated = demand.status === 'created' && !historicalVersion();
     $('createDemandForm').hidden = !isCreated;
     $('staticDemandInfoSection').hidden = isCreated;
     $('staticContractAgreementSection').hidden = isCreated;
@@ -1418,7 +1516,7 @@
       if ($('staticBookingExtensionSection')) $('staticBookingExtensionSection').hidden = true;
     }
     if ($('demandSourceSection')) $('demandSourceSection').hidden = false;
-    if (isCreated) renderCreateFormValues();
+    if (isCreated && refreshDraft) renderCreateFormValues();
   }
 
   function normalizedContactEmailRecipients() {
@@ -1475,8 +1573,6 @@
       createDemandScene: demand.demandScene,
       createBusinessDate: demand.businessDate,
       createTradeTerms: demand.tradeTerms,
-      createServiceItems: demand.serviceItems,
-      createShippingCategories: demand.shippingCategories,
       createServiceRequirement: demand.serviceRequirement
     };
     Object.entries(values).forEach(([id, value]) => { if ($(id)) $(id).value = value || ''; });
@@ -1507,7 +1603,7 @@
     Object.entries(orgValues).forEach(([id, value]) => { if ($(id)) $(id).value = value || ''; });
     applyCreateOrgState();
     renderContactEmailRecipients(normalizedContactEmailRecipients());
-    if ($('createServiceScope')) $('createServiceScope').value = (demand.serviceScopes || [])[0] || '';
+    ['serviceScopes', 'serviceItems', 'shippingCategories'].forEach((name) => setMultiSelectValues(name, demand[name]));
     const booking = demand.booking || {};
     $('createBookingExtensionText').value = demand.source.type === '手工创建'
       ? (booking.text || '')
@@ -1535,7 +1631,6 @@
     updatePortRegions();
     renderCreateProductRows();
     renderCreateQuoteRows();
-    updateBookingSectionVisibility();
     updateTransportTypeVisibility();
   }
 
@@ -1653,21 +1748,35 @@
       : emptyRow(10, '暂无预估应付');
   }
 
-  function updateMultiSelectSummary(name) {
-    const widget = document.querySelector('[data-multi-select-name="' + name + '"]');
-    if (!widget) return;
+  function multiSelect(name) {
+    return document.querySelector('[data-multi-select-name="' + name + '"]');
+  }
+
+  function multiSelectValues(widget) {
+    return Array.from(widget.querySelectorAll('input:checked'), (input) => input.value);
+  }
+
+  function updateMultiSelectSummary(widget) {
     const valueNode = widget.querySelector('[data-multi-select-value]');
-    const values = Array.from(widget.querySelectorAll('input[type="checkbox"]:checked')).map((input) => input.value);
-    valueNode.textContent = values.length ? values.join('、') : (valueNode.dataset.placeholder || '请选择');
+    const values = multiSelectValues(widget);
+    valueNode.title = values.join('、');
+    valueNode.textContent = valueNode.title || valueNode.dataset.placeholder;
     widget.classList.toggle('has-value', values.length > 0);
   }
 
-  function updateBookingSectionVisibility() {
-    const transportScope = $('createServiceScope')?.value === '运输';
-    const waterTransport = transportScope && $('createServiceItems')?.value === '水运';
-    const pieceCargo = transportScope && $('createShippingCategories')?.value === '件杂';
-    const showWaterBulk = waterTransport && pieceCargo;
-    if ($('createWaterTransportFields')) $('createWaterTransportFields').hidden = !showWaterBulk;
+  function setMultiSelectValues(name, value) {
+    const widget = multiSelect(name);
+    const values = data.selectionValues(value);
+    widget.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+      input.checked = values.includes(input.value) || (input.value === '件杂' && values.includes('件杂货'));
+    });
+    updateMultiSelectSummary(widget);
+  }
+
+  function setReadOnlySelection(id, values) {
+    const text = values.join('、');
+    $(id).textContent = text || '--';
+    $(id).title = text;
   }
 
   function updatePortRegions() {
@@ -1688,22 +1797,23 @@
   }
 
   function updateTransportTypeVisibility() {
-    const transportScope = $('createServiceScope')?.value === '运输';
-    if (!transportScope) {
-      if ($('createServiceItems')) $('createServiceItems').value = '';
-      if ($('createShippingCategories')) $('createShippingCategories').value = '';
-    }
-    ['createTransportTypeField', 'createShippingCategoryField'].forEach((id) => {
-      if ($(id)) $(id).hidden = !transportScope;
+    const transportScope = multiSelectValues(multiSelect('serviceScopes')).includes('运输');
+    ['serviceItems', 'shippingCategories'].forEach((name) => {
+      const widget = multiSelect(name);
+      widget.closest('.field').hidden = !transportScope;
+      if (!transportScope) {
+        widget.open = false;
+        setMultiSelectValues(name, []);
+        UIState.clearFieldState(widget.querySelector('summary'));
+      }
     });
-    $('createServiceItems').required = transportScope;
-    $('createShippingCategories').required = transportScope;
-    const waterTransport = transportScope && $('createServiceItems')?.value === '水运';
-    const pieceCargo = transportScope && $('createShippingCategories')?.value === '件杂';
-    const showWaterBulk = waterTransport && pieceCargo;
-    if ($('createWaterTransportFields')) $('createWaterTransportFields').hidden = !showWaterBulk;
+    const showWaterBulk = transportScope && data.isWaterBreakbulk(
+      multiSelectValues(multiSelect('serviceItems')), multiSelectValues(multiSelect('shippingCategories'))
+    );
+    $('createWaterTransportFields').hidden = !showWaterBulk;
     ['createOriginPort', 'createDestinationPort'].forEach((id) => {
-      if ($(id)) $(id).required = showWaterBulk;
+      $(id).required = showWaterBulk;
+      if (!showWaterBulk) UIState.clearFieldState($(id));
     });
   }
 
@@ -1727,9 +1837,9 @@
     demand.contactEmailRecipients = readContactEmailRecipients();
     demand.demandScene = form.elements.demandScene.value;
     demand.businessDate = form.elements.businessDate.value;
-    demand.serviceScopes = [form.elements.serviceScopes.value].filter(Boolean);
-    demand.serviceItems = form.elements.serviceItems.value;
-    demand.shippingCategories = form.elements.shippingCategories.value;
+    for (const name of ['serviceScopes', 'serviceItems', 'shippingCategories']) {
+      demand[name] = multiSelectValues(multiSelect(name));
+    }
     demand.tradeTerms = form.elements.tradeTerms.value;
     demand.serviceRequirement = form.elements.serviceRequirement.value.trim();
     demand.contractAgreement = {
@@ -1795,33 +1905,29 @@
       text: form.elements.bookingExtensionText.value.trim()
     });
 
-    const version = currentVersion();
+    const version = latestVersion();
     if (version) {
-      version.snapshot.pickupDate = demand.pickupDate || version.snapshot.pickupDate;
-      version.snapshot.quantities = Object.fromEntries(demand.lines.map((line) => [line.id, line.required]));
+      version.snapshot = captureVersion();
     }
     renderDemandInfoValues();
     renderOverviewLines();
-    updateBookingSectionVisibility();
     updateTransportTypeVisibility();
     return true;
   }
   function validateGroup(name, message) {
-    const controls = Array.from(document.querySelectorAll('input[name="' + name + '"], select[name="' + name + '"]'));
-    const first = controls[0];
-    const valid = controls.some((control) => control.type === 'checkbox' ? control.checked : Boolean(control.value));
-    if (!valid && first) UIState.setFieldState(first, 'invalid', message);
+    const widget = multiSelect(name);
+    const valid = multiSelectValues(widget).length > 0;
+    if (!valid) UIState.setFieldState(widget.querySelector('summary'), 'invalid', message);
     return valid;
   }
 
   function validateCreateGroups(form) {
     const serviceScopeValid = validateGroup('serviceScopes', '请选择服务范围');
-    const transportRequired = form.elements.serviceScopes.value === '运输';
+    const transportRequired = multiSelectValues(multiSelect('serviceScopes')).includes('运输');
     const transportValid = !transportRequired || validateGroup('serviceItems', '请选择运输类型');
     const shippingValid = !transportRequired || validateGroup('shippingCategories', '请选择装运类别');
     if (!serviceScopeValid || !transportValid || !shippingValid) {
-      const first = form.querySelector('.is-invalid input, .is-invalid select');
-      if (first) first.focus();
+      form.querySelector('.demand-multi-select-trigger[aria-invalid="true"]')?.focus();
       return false;
     }
 
@@ -1869,7 +1975,7 @@
     if (demand.status !== 'created') return;
     if (!saveCreateDraft(true, true)) return;
     if (!changeDemand(() => {
-      const version = currentVersion();
+      const version = latestVersion();
       Object.assign(version, { status: 'pending', submittedAt: nowText(), submittedBy: '鲤鱼旗', handledBy: '--', effectiveAt: '--' });
       demand.status = 'pending';
       demand.timeline.push({ time: version.submittedAt, title: version.version + ' 已提交', text: '租船订舱单进入待接收状态。' });
@@ -1918,23 +2024,9 @@
       version.isCurrent = true;
       version.handledBy = receipt.receiver;
       version.effectiveAt = receipt.receivedAt;
+      version.snapshot = captureVersion();
     }
     demand.timeline.push({ time: receipt.receivedAt, title: '客户需求已接收', text: receipt.receiver + '接收客户需求，并录入 4PL 组织信息；来源直连数据已锁定为只读。' });
-  }
-
-  function setDemandPaused(paused) {
-    if (demand.status !== 'received' || demand.paused === paused) return;
-    const at = nowText();
-    if (!changeDemand(() => {
-      demand.paused = paused;
-      demand.timeline.push({
-        time: at,
-        title: paused ? '租船订舱单已暂停' : '租船订舱单已恢复',
-        text: paused ? '暂停状态已保存。' : '暂停状态已清除，租船订舱单恢复正常。'
-      });
-    })) return;
-    renderAll();
-    ui.showToast(paused ? '租船订舱单已暂停' : '租船订舱单已恢复', 'success');
   }
 
   function receiveDemand() {
@@ -1942,6 +2034,7 @@
       ui.showToast('当前客户需求不是待接收状态', 'error');
       return;
     }
+    const version = pendingVersion();
     const option = (value, label) => '<option value="' + esc(value) + '"' + (value === label ? ' selected' : '') + '>' + esc(value) + '</option>';
     openActionDialog({
       title: '接收客户需求',
@@ -1972,6 +2065,7 @@
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(320);
         UIState.setButtonLoading(submitBtn, false);
+        if (version && !checkPendingVersion(version)) return false;
         if (!changeDemand(() => applyReceipt(receipt))) return false;
         renderAll();
         ui.showToast('客户需求已接收，来源数据已锁定为只读', 'success');
@@ -1984,9 +2078,10 @@
       ui.showToast('当前客户需求不是待接收状态', 'error');
       return;
     }
+    const version = pendingVersion();
     openActionDialog({
       title: '拒绝客户需求',
-      body: '<p class="demand-dialog-copy">拒绝后客户需求进入已拒绝状态，不生成客户订单。</p>' +
+      body: '<p class="demand-dialog-copy">' + (latestReceivedVersion() === '--' ? '拒绝后客户需求进入已拒绝状态。' : '拒绝此版本后，原生效版本及已关联方案继续可查。') + '</p>' +
         '<div class="demand-dialog-grid"><div class="demand-dialog-field field span-2"><label for="rejectDemandReason">拒绝原因<span class="required">*</span></label><textarea id="rejectDemandReason" name="reason" required placeholder="请填写拒绝原因"></textarea><div class="ui-field-message"></div></div></div>',
       confirmText: '确认拒绝',
       confirmClass: 'danger',
@@ -2001,7 +2096,8 @@
         UIState.setButtonLoading(submitBtn, true, '提交中');
         await ui.delay(300);
         UIState.setButtonLoading(submitBtn, false);
-        if (!changeDemand(() => markRejected(pendingVersion(), field.value.trim()))) return false;
+        if (version && !checkPendingVersion(version)) return false;
+        if (!changeDemand(() => markRejected(version, field.value.trim()))) return false;
         renderAll();
         ui.showToast('客户需求已拒绝', 'success');
       }
@@ -2010,10 +2106,11 @@
 
   function markRejected(version, reason) {
     const at = nowText();
-    demand.status = 'rejected';
-    Object.assign(demand.source, { rejector: '鲤鱼旗', rejectedAt: at, rejectionReason: reason });
-    if (version) Object.assign(version, { status: 'rejected', handledBy: '鲤鱼旗', rejectionReason: reason, effectiveAt: '--' });
-    demand.timeline.push({ time: at, title: '租船订舱单已拒绝', text: '鲤鱼旗拒绝：' + reason });
+    const hasEffectiveVersion = latestReceivedVersion() !== '--';
+    demand.status = hasEffectiveVersion ? 'received' : 'rejected';
+    if (!hasEffectiveVersion) Object.assign(demand.source, { rejector: '鲤鱼旗', rejectedAt: at, rejectionReason: reason });
+    if (version) Object.assign(version, { status: 'rejected', handledBy: '鲤鱼旗', rejectedAt: at, rejectionReason: reason, effectiveAt: '--' });
+    demand.timeline.push({ time: at, title: version?.version ? version.version + ' 已拒绝' : '租船订舱单已拒绝', text: '鲤鱼旗拒绝：' + reason });
   }
 
   function receiveVersion(versionNo) {
@@ -2022,26 +2119,32 @@
     if (!version || version.status !== 'pending') return ui.showToast('该版本已处理，不能重复接收', 'error');
     openActionDialog({
       title: '接收此版本',
-      body: '<p class="demand-dialog-copy">接收 <strong>' + esc(version.version) + '</strong> 后立即成为当前有效版本。已生成客户订单保留原来源版本，不会自动修改。</p><div class="demand-dialog-note">同一提交版本只能接收一次。</div>',
-      confirmText: '接收并生效',
+      body: '<p class="demand-dialog-copy">接收 <strong>' + esc(data.bookingVersionLabel(version.version)) + '</strong> 后成为生效版本。已有客户需求方案及关联订单继续显示原来的来源版本。</p><div class="demand-dialog-note">同一提交版本只能接收一次。</div>',
+      confirmText: '接收',
       onSubmit: async ({ submitBtn }) => {
         if (submitBtn.disabled) return false;
         UIState.setButtonLoading(submitBtn, true, '接收中');
         await ui.delay(350);
         UIState.setButtonLoading(submitBtn, false);
+        if (!checkPendingVersion(version)) return false;
         if (!changeDemand(() => {
+          const previous = currentVersion();
+          if (previous?.status === 'received' && !previous.snapshot?.fields) previous.snapshot = captureVersion();
+          const overview = versionOverview(version);
           demand.versions.forEach((item) => { item.isCurrent = false; });
           Object.assign(version, { status: 'received', handledBy: '鲤鱼旗', effectiveAt: nowText(), isCurrent: true });
           demand.currentVersion = version.version;
           demand.status = 'received';
-          Object.assign(demand.source, { receiver: version.handledBy, receivedAt: version.effectiveAt });
-          Object.assign(demand, version.snapshot.fields);
-          demand.pickupDate = version.snapshot.pickupDate;
-          demand.lines.forEach((line) => { line.required = Number(version.snapshot.quantities[line.id] ?? line.required); });
+          Object.assign(demand, version.snapshot?.fields, {
+            source: { ...overview.source, receiver: version.handledBy, receivedAt: version.effectiveAt },
+            pickupDate: overview.pickupDate,
+            lines: overview.lines
+          });
+          version.snapshot = captureVersion();
           demand.timeline.push({ time: version.effectiveAt, title: version.version + ' 已接收', text: '鲤鱼旗接收版本 ' + version.version + '，版本即时生效。' });
         })) return false;
         renderAll();
-        ui.showToast(version.version + ' 已接收并生效', 'success');
+        ui.showToast(data.bookingVersionLabel(version.version) + ' 已接收', 'success');
       }
     });
   }
@@ -2199,7 +2302,7 @@
     }
     openActionDialog({
       title: '关闭客户需求',
-      body: '<p class="demand-dialog-copy">作废是不可恢复的终态。历史版本仍可查看，但需求不能继续接收、维护版本或发起客户订单。</p>' +
+      body: '<p class="demand-dialog-copy">作废后可继续查询历史版本。请确认已停止办理此需求。</p>' +
         '<div class="demand-dialog-grid"><div class="demand-dialog-field field span-2"><label for="voidReason">作废原因<span class="required">*</span></label><textarea id="voidReason" name="reason" required placeholder="请填写作废原因"></textarea><div class="ui-field-message"></div></div></div>',
       confirmText: '确认作废',
       confirmClass: 'danger',
@@ -2247,38 +2350,89 @@
   }
 
   function maintainVersion() {
-    if (demand.status !== 'received') {
-      ui.showToast(statusLabels[demand.status] + '状态不能进行版本维护', 'error');
-      return;
-    }
-    const existingPending = pendingVersion();
-    if (existingPending) {
-      ui.showToast('存在新版本：' + existingPending.version + '（待接收）', 'error');
-      return;
-    }
-    const sourceVersion = currentVersion();
-    const sourceSnapshot = sourceVersion && sourceVersion.snapshot
-      ? JSON.parse(JSON.stringify(sourceVersion.snapshot))
-      : { quantities: Object.fromEntries(demand.lines.map((line) => [line.id, line.required])), pickupDate: demand.pickupDate };
-    const maxVersion = demand.versions.reduce((max, version) => {
-      const number = Number(String(version.version || '').replace(/\D/g, ''));
-      return Number.isFinite(number) ? Math.max(max, number) : max;
-    }, 0);
+    if (!canChangeBooking()) return false;
+    const maxVersion = Math.max(...demand.versions.map((version) => Number(version.version.slice(1)) || 0));
     const nextVersion = 'V' + (maxVersion + 1);
-    const timestamp = nowText();
-    if (!changeDemand(() => {
-      demand.status = 'pending';
+    const sourceSnapshot = captureVersion();
+    const at = nowText();
+    updateSharesBooking(data.bookingVersionLabel(nextVersion) + ' 已提交', '租船订舱单进入待接收，已有方案仅可查看。', () => {
       demand.versions.push({
         version: nextVersion, type: '版本维护', changeNo: '--', status: 'pending',
-        submittedAt: timestamp, submittedBy: 'SSP', handledBy: '--', effectiveAt: '--',
-        reason: 'SSP 沿用来源单号 ' + demand.source.no + ' 重新下发服务要求',
-        snapshot: sourceSnapshot
+        submittedAt: at, dispatchId: Date.now(), submittedBy: 'SSP', handledBy: '--', effectiveAt: '--', snapshot: sourceSnapshot
       });
-      demand.timeline.push({ time: timestamp, title: nextVersion + ' 待接收',
-        text: 'SSP 使用原来源单号重新下发，原生效版本及关联订单保留。' });
-    })) return;
+      demand.status = 'pending';
+    });
+  }
+
+  function updateSharesBooking(title, text, apply) {
+    if (!changeDemand(() => {
+      apply();
+      demand.timeline.push({ time: nowText(), title, text });
+    })) return false;
     renderAll();
-    ui.showToast('存在新版本：' + nextVersion + '（待接收）', 'success');
+    ui.showToast(title, 'success');
+    return true;
+  }
+
+  function canChangeBooking() {
+    return demand.status === 'received' && !pendingVersion();
+  }
+
+  function checkPendingVersion(version, message = '此版本的待接收状态已变化，正在刷新状态。') {
+    const record = data.readRecord(demand.no);
+    const pending = record?.detail
+      ? record.detail.status === 'pending' && record.detail.versions.some((item) => item.version === version.version && item.status === 'pending'
+        && item.dispatchId === version.dispatchId && item.submittedAt === version.submittedAt)
+      : !record?.withdrawn && !record?.rejection && !data.readReceipt(demand.no);
+    if (!pending) {
+      ui.showToast(message, 'error');
+      setTimeout(() => location.reload(), 750);
+    }
+    return pending;
+  }
+
+  function withdrawSharesDispatch() {
+    const version = pendingVersion();
+    if (!version) return;
+    if (Number(version.version.slice(1)) > 1) return withdrawSharesVersion();
+    if (!checkPendingVersion(version)) return;
+    if (!data.withdrawBooking(demand.no)) return ui.showToast('撤销下发失败，请重试', 'error');
+    leaveDetail(true);
+  }
+
+  function withdrawSharesVersion() {
+    const version = pendingVersion();
+    const effective = latestReceivedVersion();
+    if (!version || Number(version.version.slice(1)) <= 1 || effective === '--' || !checkPendingVersion(version)) return;
+    updateSharesBooking('已撤销 ' + data.bookingVersionLabel(version.version), '原生效版本恢复执行，方案操作已解除版本限制。', () => {
+      demand.versions = demand.versions.filter((item) => item !== version);
+      demand.currentVersion = effective;
+      demand.status = 'received';
+    });
+  }
+
+  function setSharesPlanReception(stopped) {
+    const title = stopped ? '股份已停止接收方案' : '股份已恢复接收方案';
+    if (!canChangeBooking()) return;
+    updateSharesBooking(title, stopped ? '当前无法发起或提交需求方案。' : '可继续发起和提交需求方案。', () => {
+      demand.source.stopsReceivingPlans = stopped;
+    });
+  }
+
+  function completeSharesBooking() {
+    openActionDialog({
+      title: '完结股份订舱单',
+      body: '<p class="demand-dialog-copy">完结后，股份订舱单进入完结状态，并停止接收新方案。</p>',
+      confirmText: '确认完结',
+      onSubmit: () => {
+        if (!canChangeBooking()) return false;
+        return updateSharesBooking('租船订舱单已完结', '租船订舱单完结，已有方案仅可查看。', () => {
+          demand.status = 'completed';
+          currentVersion().status = 'completed';
+          if (demand.source.system === 'SSP') demand.source.completed = true;
+        });
+      }
+    });
   }
   function delegationSetupMarkup() {
     const orgFields = [
@@ -2433,101 +2587,6 @@
     });
   }
 
-  function openCreateOrder(fromList = false, selectedIds = []) {
-    if (demand.status !== 'received' || !currentVersion()) {
-      ui.showToast('当前需求没有可用的有效版本，不能发起客户订单', 'error');
-      return;
-    }
-    if (!demand.customer || !demand.lines.length || !demand.serviceScopes.length) {
-      ui.showToast('请完善客户、商品和服务范围后再发起客户订单', 'error');
-      return;
-    }
-    if (!selectedIds.length) {
-      ui.openOrderProductDialog({
-        demandNo: demand.no,
-        status: demand.status,
-        lineItems: lineMetrics().map((line) => ({
-          id: line.id, name: line.name, qty: line.required, generatedQty: line.arranged, unit: line.unit
-        }))
-      }, (ids) => openCreateOrder(fromList, ids));
-      return;
-    }
-    const selectedLines = demand.lines.filter((line) => selectedIds.includes(line.id));
-    const currentRow = data.makeRows().find((row) => row.demandNo === demand.no);
-    if (currentRow?.status !== 'received' || selectedLines.length !== selectedIds.length) {
-      ui.showToast('租船订舱单或商品已变化，请刷新后重新选择', 'error');
-      return false;
-    }
-    const orderProducts = selectedLines.map((line) => {
-      const pieceWeight = Number(String(line.pieceWeightDescription || '').replace(/[^\d.]/g, '')) || 0;
-      const standardQty = Number(line.required);
-      const unit = line.unit || '吨';
-      return {
-        id: line.id, sourceProductId: line.id, name: line.name, description: line.description || '',
-        pieceCount: pieceWeight ? Math.max(1, Math.round(standardQty / pieceWeight)) : Number(line.packageQuantity || standardQty),
-        pieceCountUnit: '件', grossWeight: standardQty, grossWeightUnit: unit,
-        volume: Number(line.volume || 0), volumeUnit: 'm³', standardQty, standardUnit: unit,
-        pieceWeight: line.pieceWeightDescription || '', specDimensions: line.specDimensions || line.spec || '',
-        heightDescription: line.layerHeightDescription || '', overRate: Number(line.overRate || 0),
-        underRate: Number(line.underRate || 0), goodsValueUnitPrice: Number(line.goodsValueUnitPrice || 0),
-        goodsValueAmount: Number(line.goodsValueAmount || 0), goodsValueCurrency: line.goodsValueCurrency || 'CNY',
-        englishName: line.nameEn || '', tradeContractNo: line.tradeContractNo || '', tradeContractType: line.tradeContractType || ''
-      };
-    });
-    const transport = demand.transportRequirement || {};
-    const routeState = {
-      viewMode: 'card', activeTab: 0, orderProducts, serviceScope: demand.serviceScopes,
-      routes: demand.serviceScopes.includes('运输') ? [{
-        id: 'R-demand-1', collapsed: false,
-        type: demand.serviceItems,
-        shipmentCategory: demand.shippingCategories, shippingType: '国际航运',
-        originPort: transport.originPort || '', originRegion: transport.originRegion || '',
-        originContact: transport.originContact || '', originContactPhone: transport.originContactPhone || '',
-        originTerminal: transport.originTerminal || '', destinationPort: transport.destinationPort || '',
-        destinationRegion: transport.destinationRegion || '', destinationContact: transport.destinationContact || '',
-        destinationContactPhone: transport.destinationContactPhone || '', destinationTerminal: transport.destinationTerminal || '',
-        latestShipmentDate: transport.latestShipmentDate || '', dischargeTerms: transport.dischargeTerms || '',
-        directSailing: transport.directSailing || '', vesselCertificate: transport.vesselCertificateRequirement || '',
-        vesselAge: transport.vesselAgeRequirement || '', commissionRate: Number(transport.commissionRate || 0),
-        operationRequirements: [], mailRecipients: demand.contactEmailRecipients || [],
-        parties: {
-          shipperName: demand.customer || '',
-          shipperInfo: demand.contactName ? demand.contactName + ' ' + (demand.contactPhone || '') : '',
-          consigneeName: '', consigneeInfo: '', notifyName: '', notifyInfo: ''
-        },
-        items: orderProducts.map((product) => ({ ...product }))
-      }] : [],
-      estimatedReceivables: [], estimatedPayables: []
-    };
-    const snapshot = {
-      demandNo: demand.no, demandVersion: demand.currentVersion,
-      orderNo: 'FCO' + demand.no.slice(2) + '-' + Date.now().toString(36).toUpperCase(),
-      creationMethod: '客户需求单', sourceNo: demand.no, sourceSystem: demand.source.system,
-      sourceType: demand.source.type, customer: demand.customer, customerType: demand.customerType,
-      customerBusinessUnit: demand.customerBusinessUnit, contactName: demand.contactName,
-      contactPhone: demand.contactPhone, contactEmail: demand.contactEmail, ourCompany: demand.ourCompany,
-      receiveOrg: demand.receiveOrg, demandScene: demand.demandScene, businessDate: demand.businessDate,
-      serviceScopes: demand.serviceScopes, serviceItems: demand.serviceItems,
-      shippingCategories: demand.shippingCategories, tradeTerms: demand.tradeTerms,
-      serviceRequirement: demand.serviceRequirement, logisticsProjectNo: listedDemand?.upstreamDemand || '',
-      customerOrderNo: demand.no, transportRequirement: transport,
-      contractAgreement: demand.contractAgreement, routeState
-    };
-    try {
-      sessionStorage.setItem('ct:customerOrderFromDemand', JSON.stringify(snapshot));
-    } catch (error) {
-      ui.showToast('客户需求单数据暂存失败，请重试', 'error');
-      return false;
-    }
-    const from = fromList ? 'customer-demand-list-prototype.html' : 'customer-demand-detail-v3-prototype.html';
-    const query = new URLSearchParams({ mode: 'create', from, demandNo: demand.no });
-    if (ui.embedded) query.set('embed', '1');
-    const url = 'customer-order-detail-prototype.html?' + query.toString();
-    if (fromList) window.location.replace(url);
-    else window.location.href = url;
-    return true;
-  }
-
   function downloadFile(name, content, type) {
     const blob = new Blob(['\ufeff' + content], { type: type || 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -2542,7 +2601,7 @@
 
   function exportVersions() {
     const headers = ['版本', '提交类型', '修改单号', '状态', '提交时间', '处理人', '生效时间', '变更原因'];
-    const rows = historyVersions().map((version) => [version.version, version.type, version.changeNo, versionStatus[version.status].label, version.submittedAt, version.handledBy, version.effectiveAt, version.reason]);
+    const rows = historyVersions().map((version) => [data.bookingVersionLabel(version.version), version.type, version.changeNo, statusLabels[displayedVersionStatus(version)], version.submittedAt, version.handledBy, version.effectiveAt, version.reason]);
     downloadFile('客户需求版本_' + demand.no + '.csv', [headers, ...rows].map((row) => row.map((cell) => '"' + String(cell || '').replace(/"/g, '""') + '"').join(',')).join('\r\n'));
     ui.showToast('变更记录已导出', 'success');
   }
@@ -2554,7 +2613,7 @@
       if (pending) receiveVersion(pending.version);
       return;
     }
-    if (demand.status === 'received') return openCreateOrder();
+    if (demand.status === 'received') return bookingPlans.openNew();
     if (demand.status === 'rejected') {
       const rejected = demand.versions.filter((version) => version.status === 'rejected').slice(-1)[0];
       if (rejected) resubmitVersion(rejected.version);
@@ -2611,19 +2670,23 @@
       if (pending && pending.type === '版本维护') rejectVersion(pending.version);
       else rejectDemand();
     });
-    if ($('startCustomerOrderBtn')) $('startCustomerOrderBtn').addEventListener('click', () => openCreateOrder());
-    if ($('pauseDemandBtn')) $('pauseDemandBtn').addEventListener('click', () => setDemandPaused(true));
-    if ($('resumeDemandBtn')) $('resumeDemandBtn').addEventListener('click', () => setDemandPaused(false));
     $('historyBtn').addEventListener('click', openHistory);
     const historyDrawer = $('historyDrawer');
     historyDrawer.addEventListener('click', (event) => {
-      if (event.target === historyDrawer || event.target.closest('#closeHistoryDrawerBtn')) ui.closeDialog(historyDrawer);
+      const versionButton = event.target.closest('[data-view-demand-version]');
+      if (versionButton) {
+        historyVersionNo = versionButton.dataset.viewDemandVersion;
+        ui.closeDialog(historyDrawer);
+        renderAll(false);
+        if (historicalVersion()) $('returnToLatestVersion').focus();
+      } else if (event.target === historyDrawer || event.target.closest('#closeHistoryDrawerBtn')) ui.closeDialog(historyDrawer);
+    });
+    $('returnToLatestVersion').addEventListener('click', () => {
+      historyVersionNo = undefined;
+      renderAll(false);
+      $('historyBtn').focus();
     });
     $('historyExportBtn').addEventListener('click', exportVersions);
-    $('viewCustomerOrdersBtn').addEventListener('click', () => {
-      const row = data.makeRows().find((item) => item.demandNo === demand.no);
-      ui.openRelatedOrdersDrawer($('relatedOrdersDrawer'), row);
-    });
 
     $('createDemandForm').addEventListener('input', (event) => {
       const control = event.target;
@@ -2641,14 +2704,32 @@
       }
     });
     $('createDemandForm').addEventListener('change', (event) => {
-      if (['serviceScopes', 'serviceItems', 'shippingCategories'].includes(event.target.name)) updateTransportTypeVisibility();
       if (['originPort', 'destinationPort'].includes(event.target.name)) updatePortRegions();
-      if (['serviceScopes', 'serviceItems', 'shippingCategories'].includes(event.target.name)) {
-        const field = event.target.closest('.field');
-        if (field) field.classList.remove('is-invalid');
-      }
+      const widget = event.target.closest('[data-multi-select-name]');
+      if (!widget) return;
+      updateMultiSelectSummary(widget);
+      if (multiSelectValues(widget).length) UIState.clearFieldState(widget.querySelector('summary'));
+      updateTransportTypeVisibility();
+    });
+    document.addEventListener('click', (event) => {
+      document.querySelectorAll('.demand-multi-select[open]').forEach((widget) => {
+        if (!widget.contains(event.target)) widget.open = false;
+      });
+    });
+    $('createDemandForm').addEventListener('focusout', (event) => {
+      const widget = event.target.closest('.demand-multi-select[open]');
+      if (widget && event.relatedTarget && !widget.contains(event.relatedTarget)) widget.open = false;
     });
     $('createDemandForm').addEventListener('keydown', (event) => {
+      const widget = event.target.closest('.demand-multi-select');
+      if (widget) {
+        if (event.key === 'Escape' && widget.open) {
+          event.preventDefault();
+          widget.open = false;
+          widget.querySelector('summary').focus();
+        }
+        return;
+      }
       if (event.key === 'Enter' && !['TEXTAREA', 'BUTTON'].includes(event.target.tagName)) {
         event.preventDefault();
         submitCreatedDemand('submit');
@@ -2783,7 +2864,7 @@
       if (related) ui.showToast('已在原型中模拟查看：' + related.dataset.relatedDoc, 'success');
       const emptyAction = event.target.closest('[data-empty-action]');
       if (emptyAction) {
-        if (emptyAction.dataset.emptyAction === 'create-order') openCreateOrder();
+        if (emptyAction.dataset.emptyAction === 'create-order') bookingPlans.openNew();
       }
       const financeAction = event.target.closest('[data-finance-action]');
       if (financeAction) {
@@ -2802,21 +2883,39 @@
   function returnToList() {
     if (dirtyState?.isDirty() && !window.confirm('当前有未保存的修改，确定返回列表？')) return;
     dirtyState?.markClean();
-    if (window.self !== window.top && params.get('mode') === 'new' && params.get('inListFrame') !== '1') {
-      const targetOrigin = window.location.protocol === 'file:' ? '*' : window.location.origin;
-      window.parent.postMessage({ type: 'ct-return-from-demand-draft' }, targetOrigin);
+    leaveDetail();
+  }
+
+  function leaveDetail(withdrawn = false) {
+    if (window.self !== window.top && params.get('inListFrame') !== '1') {
+      const channel = new MessageChannel();
+      const fallback = window.setTimeout(() => {
+        channel.port1.close();
+        openList(withdrawn);
+      }, 500);
+      channel.port1.onmessage = () => {
+        window.clearTimeout(fallback);
+        channel.port1.close();
+      };
+      window.parent.postMessage({ type: 'ct-return-from-demand-detail', withdrawn }, window.ExternalActions.targetOrigin, [channel.port2]);
       return;
     }
+    openList(withdrawn);
+  }
+
+  function openList(withdrawn) {
     if (window.opener && params.get('mode') === 'new') {
       window.opener.focus();
       window.close();
       return;
     }
-    if (params.get('from') && window.history.length > 1) {
+    if (!withdrawn && params.get('from') && window.history.length > 1) {
       window.history.back();
       return;
     }
-    window.location.href = 'customer-demand-list-prototype.html' + (ui.embedded ? '?embed=1' : '');
+    const url = 'customer-demand-list-prototype.html' + (ui.embedded ? '?embed=1' : '');
+    if (withdrawn) window.location.replace(url);
+    else window.location.href = url;
   }
 
   function init() {
@@ -2832,20 +2931,60 @@
         ui.closeDialog($('logisticsDrawer'));
       }
     });
+    window.addEventListener('storage', (event) => {
+      if (event.key !== 'ct:customerDemand:' + demand.no) return;
+      const record = data.readRecord(demand.no);
+      if (record?.withdrawn) return leaveDetail(true);
+      if (record?.detail && demand.status !== 'created') Object.assign(demand, record.detail);
+      if (demand.status !== 'created') renderAll();
+    });
     bindEvents();
     renderAll();
-    const inProgress = () => demand.status === 'received';
     window.ExternalActions.register({
       group: 'demand',
       toolbar: $('demandHeadActions'),
       buttonClass: 'btn',
       getDocument: () => ({ no: demand.no, status: statusLabels[demand.status] }),
       actions: {
-        'demand-version': { enabled: inProgress, run: maintainVersion }
+        'demand-withdraw-dispatch': { enabled: () => !historicalVersion() && demand.status === 'pending' && Boolean(pendingVersion()), run: withdrawSharesDispatch },
+        'demand-version': { enabled: () => !historicalVersion() && canChangeBooking(), run: maintainVersion },
+        'demand-withdraw-version': {
+          enabled: () => !historicalVersion() && demand.status === 'pending' && Number(pendingVersion()?.version.slice(1)) > 1,
+          run: withdrawSharesVersion
+        },
+        'demand-stop-plans': {
+          enabled: () => !historicalVersion() && canChangeBooking() && !demand.source.stopsReceivingPlans,
+          run: () => setSharesPlanReception(true)
+        },
+        'demand-resume-plans': {
+          enabled: () => !historicalVersion() && canChangeBooking() && Boolean(demand.source.stopsReceivingPlans),
+          run: () => setSharesPlanReception(false)
+        },
+        'demand-complete': { enabled: () => !historicalVersion() && canChangeBooking(), run: completeSharesBooking }
       }
     });
-    if (requestedAction === 'create-order') {
-      openCreateOrder(true, params.getAll('productId'));
+    window.ExternalActions.register({
+      group: 'internal-demand',
+      channel: 'internal',
+      label: '内部自动触发动作',
+      toolbar: $('demandHeadActions'),
+      buttonClass: 'btn',
+      getDocument: () => ({ no: demand.no, status: statusLabels[demand.status] }),
+      actions: {
+        'demand-sync-service-plan': {
+          enabled: () => !historicalVersion() && data.canSyncDemandServicePlans(demand.no),
+          run: () => {
+            const result = data.syncDemandServicePlans(demand.no);
+            if (result.error) return ui.showToast(result.error, 'error');
+            bookingPlans.render();
+            ui.showToast(result.generated ? '已同步生成 ' + result.generated + ' 份服务要求方案'
+              : '已有 ' + result.existing + ' 份服务要求方案', 'success');
+          }
+        }
+      }
+    });
+    if (requestedAction === 'create-plan' || requestedAction === 'create-order') {
+      bookingPlans.openNew();
     } else if (requestedAction === 'receive' || requestedAction === 'reject') {
       window.setTimeout(() => {
         if (demand.status !== 'pending') return;
@@ -2858,6 +2997,7 @@
     setTimeout(() => ui.notifyParent('customer-demand-detail', 'detail'), 0);
   }
 
+  const bookingPlans = window.BookingPlans.mount(demand, renderOverviewLines, historicalVersion);
   init();
 })();
 

@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../assets/design-system.css?v=20261126a">
   <link rel="stylesheet" href="../assets/ui-state.css?v=20261126a">
   <link rel="stylesheet" href="../assets/accessibility.css?v=20261126a">
-  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261210b">
+  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261211b">
   <link rel="stylesheet" href="../assets/customer-workbench.css?v=20261126a">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 </head>
@@ -77,19 +77,15 @@
                 </div>
                 <div class="query-field">
                   <label for="querySourceType">来源类型</label>
-                  <select id="querySourceType"><option value="">请选择</option><option>服务要求</option><option>手工创建</option></select>
+                  <select id="querySourceType"><option value="">请选择</option><option>订舱单</option><option>手工创建</option></select>
                 </div>
                 <div class="query-field">
                   <label for="querySourceNo">来源单号</label>
-                  <input id="querySourceNo" type="text" placeholder="请输入来源单号" autocomplete="off">
+                  <input id="querySourceNo" type="text" placeholder="请输入股份订舱单号 LSR" autocomplete="off">
                 </div>
                 <div class="query-field">
-                  <label for="queryProgress">订单生成进度</label>
-                  <select id="queryProgress"><option value="">请选择</option><option value="none">未生成</option><option value="partial">部分生成</option><option value="complete">已全部生成</option><option value="over">已全部生成 · 超额</option></select>
-                </div>
-                <div class="query-field extended-filter" hidden>
-                  <label for="queryHasPendingVersion">是否存在新版本</label>
-                  <select id="queryHasPendingVersion"><option value="">请选择</option><option value="yes">是</option><option value="no">否</option></select>
+                  <label for="queryProgress">方案生成进度</label>
+                  <select id="queryProgress"><option value="">请选择</option><option value="none">未生成</option><option value="partial">部分生成</option><option value="complete">已全部生成</option></select>
                 </div>
                 <div class="query-field extended-filter" hidden>
                   <label for="queryContact">客户联系人</label>
@@ -127,7 +123,7 @@
                 <button class="status-tab" type="button" data-status="pending" role="tab" aria-selected="false">待接收(0)</button>
                 <button class="status-tab" type="button" data-status="received" role="tab" aria-selected="false">执行中(0)</button>
                 <button class="status-tab" type="button" data-status="rejected" role="tab" aria-selected="false">已拒绝(0)</button>
-                <button class="status-tab" type="button" data-status="completed" role="tab" aria-selected="false">已完成(0)</button>
+                <button class="status-tab" type="button" data-status="completed" role="tab" aria-selected="false">完结(0)</button>
               </div>
               <button class="demand-command-btn demand-list-add-btn" id="addDemandBtn" type="button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#p-plus"/></svg>
@@ -141,15 +137,15 @@
                     <th class="sticky-no">租船订舱单号</th>
                     <th>最新版本</th>
                     <th>需求状态</th>
-                    <th>订单生成进度</th>
+                    <th class="booking-progress-col">方案生成进度</th>
+                    <th class="booking-source-col" title="股份订舱单号">来源单号</th>
                     <th>客户</th>
+                    <th class="booking-quantity-col">商品及数量</th>
                     <th>我方公司</th>
-                    <th>商品及数量</th>
                     <th>服务要求</th>
                     <th>最迟装运日期</th>
                     <th>来源系统</th>
                     <th>来源类型</th>
-                    <th>来源单号</th>
                     <th>客户联系人</th>
                     <th>接收/驳回时间</th>
                     <th>修改时间</th>
@@ -174,13 +170,13 @@
 
   <dialog class="demand-dialog" id="relationDialog" aria-labelledby="relationDialogTitle"></dialog>
   <dialog class="demand-dialog demand-order-products-dialog" id="orderProductDialog" aria-labelledby="orderProductDialogTitle"></dialog>
-  <dialog class="demand-dialog demand-logistics-drawer demand-related-orders-drawer" id="relatedOrdersDrawer" aria-labelledby="relatedOrdersDrawerTitle"></dialog>
   <div class="demand-toast" id="demandToast" role="status" aria-live="polite"></div>
   <script src="../assets/ui-state.js?v=20261126a"></script>
   <script src="../assets/component-system.js?v=20261126a"></script>
   <script src="../assets/customer-demand-common.js?v=20261210b"></script>
-  <script src="../assets/customer-demand-data.js?v=20261209a"></script>
-  <script src="../assets/customer-demand-list.js?v=20261210b"></script>
+  <script src="../assets/customer-demand-data.js?v=20261215h"></script>
+  <script src="../assets/external-actions.js?v=20261215c"></script>
+  <script src="../assets/customer-demand-list.js?v=20261215h"></script>
 </body>
 </html>
 

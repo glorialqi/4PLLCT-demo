@@ -11,14 +11,15 @@
       if (embedded) document.documentElement.classList.add('demand-embedded');
     })();
   </script>
-  <link rel="stylesheet" href="../assets/app.css?v=20261202a">
+  <link rel="stylesheet" href="../assets/app.css?v=20261214d">
   <link rel="stylesheet" href="../assets/component-system.css">
   <link rel="stylesheet" href="../assets/query-conditions.css">
   <link rel="stylesheet" href="../assets/design-system.css">
   <link rel="stylesheet" href="../assets/ui-state.css">
   <link rel="stylesheet" href="../assets/accessibility.css">
-  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261210b">
+  <link rel="stylesheet" href="../assets/customer-demand.css?v=20261214b">
   <link rel="stylesheet" href="../assets/customer-workbench.css">
+  <link rel="stylesheet" href="../assets/customer-demand-plans.css?v=20261215i">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 </head>
 <body class="demand-prototype customer-workbench" data-demand-status="received">
@@ -62,9 +63,14 @@
           <div class="demand-page-identity">
             <div class="demand-title-line">
               <h1 id="demandPageTitle">租船订舱单详情</h1>
+              <strong class="demand-title-number">（<span id="headerDemandNo">XQ202610280031</span> <span id="headerDemandVersion"></span>）</strong>
               <span id="headerStatusBadge" class="status running">执行中</span>
-              <span class="demand-title-number">（<span id="headerDemandNo">XQ202610280031</span>）</span>
+              <strong class="booking-reception-warning" id="bookingPlanReceptionNotice" role="status" hidden>停止接收方案，当前无法发起或提交需求方案。</strong>
             </div>
+          </div>
+          <div class="booking-view-switch" id="bookingViewSwitch" role="tablist" aria-label="租船订舱单视图">
+            <button id="bookingDetailTab" type="button" role="tab" aria-selected="true" aria-controls="overviewPanel">查看详情</button>
+            <button id="bookingPlansTab" type="button" role="tab" aria-selected="false" aria-controls="bookingPlansPanel" tabindex="-1">查看方案 <span id="bookingPlanCount">0</span></button>
           </div>
           <div class="demand-head-actions" id="demandHeadActions">
             <button class="btn outline-primary demand-back-button" id="backToListBtn" type="button">返回列表</button>
@@ -73,15 +79,16 @@
             <button class="btn danger" id="deleteCreatedBtn" type="button" hidden>删除</button>
             <button class="btn danger" id="rejectPendingBtn" type="button" hidden>拒绝</button>
             <button class="btn primary" id="receivePendingBtn" type="button" hidden>接收</button>
-            <button class="btn primary" id="startCustomerOrderBtn" type="button" hidden>发起客户订单</button>
-            <button class="btn" id="pauseDemandBtn" type="button" hidden>暂停</button>
-            <button class="btn outline-primary" id="resumeDemandBtn" type="button" hidden>恢复暂停</button>
             <button class="btn" id="historyBtn" type="button" aria-haspopup="dialog" aria-controls="historyDrawer" hidden>查看历史版本</button>
-            <button class="btn" id="viewCustomerOrdersBtn" type="button" aria-haspopup="dialog" hidden>查看客户订单</button>
+            <button class="btn primary" id="bookingPlanCreate" type="button" hidden>发起需求方案</button>
           </div>
         </section>
 
-        <div id="overviewPanel" class="demand-overview-panel">
+        <div class="demand-version-banner is-info" id="historyVersionBanner" hidden>
+          <strong id="historyVersionNotice" role="status"></strong>
+          <button class="btn link" type="button" id="returnToLatestVersion">返回最新版本</button>
+        </div>
+        <div id="overviewPanel" class="demand-overview-panel" role="tabpanel" aria-labelledby="bookingDetailTab">
           <form id="createDemandForm" novalidate hidden>
             <div data-ui-form-alert hidden></div>
             <datalist id="productNameOptions">
@@ -126,11 +133,46 @@
                   <div class="demand-form-field field"><label for="createPhone">客户联系人电话</label><input id="createPhone" name="phone" type="text"><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createContactEmail">客户联系人邮箱</label><input id="createContactEmail" name="contactEmail" type="email"><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createDemandScene">客户需求场景</label><select id="createDemandScene" name="demandScene"><option value="">请选择客户需求场景</option><option>昌富利租船订舱</option></select><div class="ui-field-message"></div></div>
+                  <div class="demand-form-field field">
+                    <span class="demand-field-label" id="createServiceScopeLabel">服务范围<span class="required">*</span></span>
+                    <details class="demand-multi-select" data-multi-select-name="serviceScopes">
+                      <summary class="demand-multi-select-trigger" aria-labelledby="createServiceScopeLabel createServiceScopeValue"><span class="demand-multi-select-value" id="createServiceScopeValue" data-multi-select-value data-placeholder="请选择服务范围">请选择服务范围</span><svg aria-hidden="true"><use href="#p-chevron"/></svg></summary>
+                      <div class="demand-multi-select-menu" role="group" aria-labelledby="createServiceScopeLabel">
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceScopes" value="运输">运输</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceScopes" value="仓储">仓储</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceScopes" value="报关">报关</label>
+                      </div>
+                    </details>
+                    <div class="ui-field-message"></div>
+                  </div>
+                  <div class="demand-form-field field" id="createTransportTypeField" hidden>
+                    <span class="demand-field-label" id="createServiceItemsLabel">运输类型<span class="required">*</span></span>
+                    <details class="demand-multi-select" data-multi-select-name="serviceItems">
+                      <summary class="demand-multi-select-trigger" aria-labelledby="createServiceItemsLabel createServiceItemsValue"><span class="demand-multi-select-value" id="createServiceItemsValue" data-multi-select-value data-placeholder="请选择运输类型">请选择运输类型</span><svg aria-hidden="true"><use href="#p-chevron"/></svg></summary>
+                      <div class="demand-multi-select-menu" role="group" aria-labelledby="createServiceItemsLabel">
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceItems" value="水运">水运</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceItems" value="汽运">汽运</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="serviceItems" value="铁运">铁运</label>
+                      </div>
+                    </details>
+                    <div class="ui-field-message"></div>
+                  </div>
+                  <div class="demand-form-field field" id="createShippingCategoryField" hidden>
+                    <span class="demand-field-label" id="createShippingCategoriesLabel">装运类别<span class="required">*</span></span>
+                    <details class="demand-multi-select" data-multi-select-name="shippingCategories">
+                      <summary class="demand-multi-select-trigger" aria-labelledby="createShippingCategoriesLabel createShippingCategoriesValue"><span class="demand-multi-select-value" id="createShippingCategoriesValue" data-multi-select-value data-placeholder="请选择装运类别">请选择装运类别</span><svg aria-hidden="true"><use href="#p-chevron"/></svg></summary>
+                      <div class="demand-multi-select-menu" role="group" aria-labelledby="createShippingCategoriesLabel">
+                        <label class="demand-multi-select-option"><input type="checkbox" name="shippingCategories" value="散货">散货</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="shippingCategories" value="集装箱">集装箱</label>
+                        <label class="demand-multi-select-option"><input type="checkbox" name="shippingCategories" value="件杂">件杂</label>
+                      </div>
+                    </details>
+                    <div class="ui-field-message"></div>
+                  </div>
                   <div class="demand-form-field field"><label for="createBusinessDate">业务日期<span class="required">*</span></label><input id="createBusinessDate" name="businessDate" type="date" required><div class="ui-field-message"></div></div>
                   <div class="demand-form-field field"><label for="createTradeTerms">贸易类型</label><select id="createTradeTerms" name="tradeTerms"><option value="">请选择</option><option>FOB</option><option>CIF</option></select><div class="ui-field-message"></div></div>
                   <div class="demand-field"><div class="demand-field-label">来源类型</div><div class="demand-readonly-value" id="createSourceTypeValue"></div></div>
                   <div class="demand-field"><div class="demand-field-label">来源单号</div><div class="demand-readonly-value" id="createSourceNumberValue"></div></div>
-                  <div class="demand-field"><div class="demand-field-label">是否暂停</div><div class="demand-readonly-value" id="createPausedValue">否</div></div>
                   <div class="demand-form-field full-row field"><label for="createServiceRequirement">客户备注</label><textarea id="createServiceRequirement" name="serviceRequirement" rows="3" placeholder="请输入客户备注"></textarea><div class="ui-field-message"></div></div>
                 </div>
               </div>
@@ -171,23 +213,6 @@
                 <h2 class="demand-section-title" id="createBookingExtensionTitle"><svg><use href="#p-contract"/></svg>服务要求</h2>
               </div>
               <div class="demand-section-body">
-                <div class="demand-form-grid">
-                  <div class="demand-form-field field" id="createServiceScopeField">
-                    <label for="createServiceScope">服务范围<span class="required">*</span></label>
-                    <select id="createServiceScope" name="serviceScopes" required><option value="">请选择服务范围</option><option>运输</option><option>仓储</option><option>报关</option></select>
-                    <div class="ui-field-message"></div>
-                  </div>
-                  <div class="demand-form-field field" id="createTransportTypeField">
-                    <label for="createServiceItems">运输类型<span class="required">*</span></label>
-                    <select id="createServiceItems" name="serviceItems" required><option value="">请选择运输类型</option><option>水运</option><option>汽运</option><option>铁运</option></select>
-                    <div class="ui-field-message"></div>
-                  </div>
-                  <div class="demand-form-field field" id="createShippingCategoryField">
-                    <label for="createShippingCategories">装运类别<span class="required">*</span></label>
-                    <select id="createShippingCategories" name="shippingCategories" required><option value="">请选择装运类别</option><option>散货</option><option>集装箱</option><option>件杂</option></select>
-                    <div class="ui-field-message"></div>
-                  </div>
-                </div>
                 <div id="createWaterTransportFields" hidden>
                   <div class="demand-form-grid">
                     <div class="demand-form-field field"><label for="createOriginPort">起运港<span class="required">*</span></label><select id="createOriginPort" name="originPort" required><option value="">请选择起运港</option><option>青岛港</option><option>上海港</option><option>宁波舟山港</option><option>天津港</option><option>深圳港</option></select><div class="ui-field-message"></div></div>
@@ -205,7 +230,7 @@
                     <div class="demand-form-field field"><label for="createDirectSailing">是否直航</label><select id="createDirectSailing" name="directSailing"><option value="">请选择</option><option>是</option><option>否</option></select><div class="ui-field-message"></div></div>
                     <div class="demand-form-field field"><label for="createVesselCertificateRequirement">船证要求</label><input id="createVesselCertificateRequirement" name="vesselCertificateRequirement" type="text"><div class="ui-field-message"></div></div>
                     <div class="demand-form-field field"><label for="createTransportVesselAgeRequirement">船龄要求</label><input id="createTransportVesselAgeRequirement" name="transportVesselAgeRequirement" type="text"><div class="ui-field-message"></div></div>
-                    <div class="demand-form-field field"><label for="createCommissionRate">佣金比例（%）</label><input id="createCommissionRate" name="commissionRate" type="number" min="0" step="0.01"><div class="ui-field-message"></div></div>
+                    <div class="demand-form-field field"><label for="createCommissionRate">佣金比例（%）</label><input id="createCommissionRate" name="commissionRate" type="number" min="0" step="0.000001"><div class="ui-field-message"></div></div>
                   <div class="demand-form-field span-3 field" id="contactEmailRecipientsField">
                     <label for="emailRecipientDraftName">邮件接收人 + 邮箱</label>
                     <div class="demand-email-recipient-box" id="createEmailRecipientBox">
@@ -282,12 +307,26 @@
                 <div class="demand-field"><div class="demand-field-label">客户联系人电话</div><div class="demand-readonly-value" id="staticPhoneValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">客户联系人邮箱</div><div class="demand-readonly-value" id="staticContactEmailValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">客户需求场景</div><div class="demand-readonly-value" id="staticDemandSceneValue"></div></div>
+                <div class="demand-field">
+                  <div class="demand-field-label" id="staticServiceScopeLabel">服务范围</div>
+                  <button class="demand-multi-select-trigger" type="button" aria-labelledby="staticServiceScopeLabel staticServiceScopeValue" disabled><span class="demand-multi-select-value" id="staticServiceScopeValue"></span><svg aria-hidden="true"><use href="#p-chevron"/></svg></button>
+                </div>
+                <div class="demand-field">
+                  <div class="demand-field-label" id="staticServiceItemsLabel">运输类型</div>
+                  <button class="demand-multi-select-trigger" type="button" aria-labelledby="staticServiceItemsLabel staticServiceItemsValue" disabled><span class="demand-multi-select-value" id="staticServiceItemsValue"></span><svg aria-hidden="true"><use href="#p-chevron"/></svg></button>
+                </div>
+                <div class="demand-field">
+                  <div class="demand-field-label" id="staticShippingCategoriesLabel">装运类别</div>
+                  <button class="demand-multi-select-trigger" type="button" aria-labelledby="staticShippingCategoriesLabel staticShippingCategoriesValue" disabled><span class="demand-multi-select-value" id="staticShippingCategoriesValue"></span><svg aria-hidden="true"><use href="#p-chevron"/></svg></button>
+                </div>
                 <div class="demand-field"><div class="demand-field-label">业务日期</div><div class="demand-readonly-value" id="staticBusinessDateValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">贸易类型</div><div class="demand-readonly-value" id="staticTradeTypeValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">来源类型</div><div class="demand-readonly-value" id="sourceTypeValue"></div></div>
                 <div class="demand-field"><div class="demand-field-label">来源单号</div><div class="demand-readonly-value is-strong" id="sourceNumberValue"></div></div>
-                <div class="demand-field"><div class="demand-field-label">是否暂停</div><div class="demand-readonly-value" id="pausedValue"></div></div>
-                <div class="demand-field full-row"><div class="demand-field-label">客户备注</div><div class="demand-readonly-value is-multiline" id="serviceRequirementValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">来源系统</div><div class="demand-readonly-value" id="sourceSystemValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">方案生成进度</div><div class="demand-readonly-value" id="bookingProgressValue"></div></div>
+                <div class="demand-field"><div class="demand-field-label">停止接收方案</div><div class="demand-readonly-value" id="stopPlansValue"></div></div>
+                <div class="demand-field full-row"><div class="demand-field-label">服务内容</div><div class="demand-readonly-value is-multiline" id="serviceRequirementValue"></div></div>
               </div>
             </div>
           </section>
@@ -312,7 +351,7 @@
             <div class="demand-section-body">
               <div class="demand-data-table-wrap">
                 <table class="demand-data-table demand-product-detail-table" aria-label="客户需求商品明细">
-                  <thead><tr><th>商品中文名</th><th>商品描述</th><th class="num">标准数量</th><th>标准单位</th><th>单件重量描述</th><th>规格尺寸</th><th>层高描述</th><th class="num">溢装率</th><th class="num">短装率</th><th class="num">货值单价</th><th class="num">货值金额</th><th>货值币种</th><th class="num">包装数量</th><th>包装单位</th><th>贸易合同号</th><th>贸易合同类型</th><th>商品英文名</th></tr></thead>
+                  <thead><tr><th>商品中文名</th><th>商品描述</th><th class="num">标准数量</th><th>标准单位</th><th class="num">方案已覆盖量</th><th class="num">可安排余量</th><th>单件重量描述</th><th>规格尺寸</th><th>层高描述</th><th class="num">溢装率</th><th class="num">短装率</th><th class="num">货值单价</th><th class="num">货值金额</th><th>货值币种</th><th class="num">包装数量</th><th>包装单位</th><th>贸易合同号</th><th>贸易合同类型</th><th>商品英文名</th></tr></thead>
                   <tbody id="overviewLineBody"></tbody>
                 </table>
               </div>
@@ -321,11 +360,6 @@
           <section class="demand-section" id="staticBookingExtensionSection" aria-labelledby="bookingExtensionTitle">
             <div class="demand-section-head"><h2 class="demand-section-title" id="bookingExtensionTitle"><svg><use href="#p-contract"/></svg>服务要求</h2></div>
             <div class="demand-section-body">
-              <div class="demand-readonly-grid">
-                <div class="demand-field"><div class="demand-field-label">服务范围</div><select class="control" id="staticServiceScopeSelect" aria-label="服务范围" style="width:100%" disabled><option>运输</option><option>仓储</option><option>报关</option></select></div>
-                <div class="demand-field" id="staticTransportTypeField"><div class="demand-field-label">运输类型</div><div class="demand-readonly-value" id="staticServiceItemsValue"></div></div>
-                <div class="demand-field" id="staticShippingCategoriesField"><div class="demand-field-label">装运类别</div><div class="demand-readonly-value" id="staticShippingCategoriesValue"></div></div>
-              </div>
               <div id="staticWaterTransportFields" hidden>
                 <div class="demand-readonly-grid">
                   <div class="demand-field"><div class="demand-field-label">起运港</div><div class="demand-readonly-value" id="staticOriginPortValue"></div></div>
@@ -397,12 +431,20 @@
           </section>
         </div>
 
+        <section class="demand-section booking-plans" id="bookingPlansPanel" role="tabpanel" aria-labelledby="bookingPlansTab" hidden>
+          <header class="demand-section-head booking-plans-head">
+            <h2 class="demand-section-title"><svg aria-hidden="true"><use href="#p-doc"/></svg>客户需求方案列表</h2>
+            <span class="booking-muted" id="bookingPlanProgress"></span>
+          </header>
+          <div class="booking-plan-tabs" id="bookingPlanDirectory" role="tablist" aria-label="方案目录" hidden></div>
+          <div class="booking-plan-preview" id="bookingPlanPreview"></div>
+        </section>
       </main>
     </section>
   </div>
 
   <dialog class="demand-dialog" id="actionDialog" aria-labelledby="actionDialogTitle"></dialog>
-  <dialog class="demand-dialog demand-order-products-dialog" id="orderProductDialog" aria-labelledby="orderProductDialogTitle"></dialog>
+  <dialog class="demand-dialog demand-logistics-drawer booking-plan-drawer" id="bookingPlanDrawer" aria-labelledby="bookingPlanDrawerTitle"></dialog>
   <dialog class="demand-dialog demand-version-drawer" id="historyDrawer" aria-labelledby="historyDrawerTitle">
     <div class="demand-logistics-drawer-shell">
       <div class="demand-dialog-head">
@@ -414,7 +456,7 @@
           <div class="demand-history-toolbar"><h3 id="historyVersionsTitle">提交版本与修改单</h3><button class="btn" id="historyExportBtn" type="button">导出变更记录</button></div>
           <div class="demand-data-table-wrap" tabindex="0" role="region" aria-labelledby="historyVersionsTitle">
             <table class="demand-data-table demand-version-table" aria-label="租船订舱单提交版本">
-              <thead><tr><th scope="col">版本</th><th scope="col">提交类型</th><th scope="col">修改单号</th><th scope="col">状态</th><th scope="col">提交时间</th><th scope="col">接收/拒绝人</th><th scope="col">生效时间</th></tr></thead>
+              <thead><tr><th scope="col">版本</th><th scope="col">提交类型</th><th scope="col">修改单号</th><th scope="col">状态</th><th scope="col">提交时间</th><th scope="col">接收/拒绝人</th><th scope="col">生效时间</th><th scope="col">操作</th></tr></thead>
               <tbody id="versionTableBody"></tbody>
             </table>
           </div>
@@ -427,14 +469,16 @@
     </div>
   </dialog>
   <dialog class="demand-dialog demand-logistics-drawer" id="logisticsDrawer" aria-labelledby="logisticsDrawerTitle"></dialog>
-  <dialog class="demand-dialog demand-logistics-drawer demand-related-orders-drawer" id="relatedOrdersDrawer" aria-labelledby="relatedOrdersDrawerTitle"></dialog>
   <div class="demand-toast" id="demandToast" role="status" aria-live="polite"></div>
   <script src="../assets/ui-state.js"></script>
   <script src="../assets/component-system.js"></script>
   <script src="../assets/customer-demand-common.js?v=20261210b"></script>
-  <script src="../assets/customer-demand-data.js?v=20261211a"></script>
-  <script src="../assets/external-actions.js?v=20261209a"></script>
-  <script src="../assets/customer-demand-detail-v3.js?v=20261211a"></script>
+  <script src="../assets/customer-demand-data.js?v=20261215i"></script>
+  <script src="../assets/prototype-data.js?v=20261214d"></script>
+  <script src="../assets/customer-order-versions.js?v=20261211c"></script>
+  <script src="../assets/external-actions.js?v=20261215c"></script>
+  <script src="../assets/customer-demand-plans.js?v=20261215j"></script>
+  <script src="../assets/customer-demand-detail-v3.js?v=20261215j"></script>
 </body>
 </html>
 

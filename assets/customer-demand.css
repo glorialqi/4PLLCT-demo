@@ -2099,8 +2099,9 @@ html.demand-embedded .demand-content {
   position: relative;
 }
 
-.demand-multi-select summary {
+.demand-multi-select-trigger {
   display: flex;
+  width: 100%;
   min-height: 34px;
   align-items: center;
   justify-content: space-between;
@@ -2115,11 +2116,11 @@ html.demand-embedded .demand-content {
   cursor: pointer;
 }
 
-.demand-multi-select summary::-webkit-details-marker {
+.demand-multi-select-trigger::-webkit-details-marker {
   display: none;
 }
 
-.demand-multi-select summary svg {
+.demand-multi-select-trigger svg {
   width: 14px;
   height: 14px;
   flex: 0 0 auto;
@@ -2128,12 +2129,23 @@ html.demand-embedded .demand-content {
   transition: transform .16s ease;
 }
 
-.demand-multi-select[open] summary {
+.demand-multi-select-trigger:disabled {
+  border-color: var(--ui-line);
+  background: var(--ui-surface-muted);
+  cursor: default;
+}
+
+.demand-multi-select[open] .demand-multi-select-trigger,
+.demand-multi-select-trigger:focus-visible {
   border-color: var(--ui-primary);
   box-shadow: 0 0 0 2px rgba(37, 99, 235, .1);
 }
 
-.demand-multi-select[open] summary svg {
+.demand-multi-select-trigger[aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+
+.demand-multi-select[open] .demand-multi-select-trigger svg {
   transform: rotate(90deg);
 }
 
@@ -2164,7 +2176,7 @@ html.demand-embedded .demand-content {
   box-shadow: var(--ui-shadow-popover, 0 10px 24px rgba(23, 43, 74, .14));
 }
 
-.demand-multi-select-option {
+.demand-multi-select-menu .demand-multi-select-option {
   display: flex;
   min-height: 32px;
   align-items: center;
@@ -3835,6 +3847,11 @@ html.demand-embedded .demand-content {
   margin-top: 16px;
 }
 
+#createWaterTransportFields[hidden] + .demand-booking-note-field,
+#staticWaterTransportFields[hidden] + .demand-booking-note-field {
+  margin-top: 0;
+}
+
 .demand-form-field.full-row,
 .demand-field.full-row {
   grid-column: 1 / -1;
@@ -4271,7 +4288,16 @@ html.demand-embedded .demand-content {
   white-space: nowrap;
 }
 .customer-workbench .demand-list-table .sticky-action {
-  min-width: 280px;
+  min-width: 204px;
+}
+.customer-workbench .demand-list-table :is(th, td).booking-progress-col {
+  min-width: 124px;
+}
+.customer-workbench .demand-list-table :is(th, td).booking-source-col {
+  min-width: 150px;
+}
+.customer-workbench .demand-list-table :is(th, td).booking-quantity-col {
+  min-width: 218px;
 }
 
 /* Prevent action links from shrinking or wrapping inside the sticky column. */

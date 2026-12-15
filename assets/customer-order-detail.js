@@ -14,7 +14,8 @@
   const requested = params.get('version');
   const historical = params.get('history') === '1';
   const editingVersion = params.get('maintenance') === '1' && versionInfo.pending?.orderVersion === requested;
-  const sourceRecord = orderNo && (historical
+  const planForm = window.BookingPlanForm;
+  const sourceRecord = planForm?.record || orderNo && (historical
     ? [versionInfo.active, ...(versionInfo.history || [])].find((entry) => entry?.orderVersion === requested)
     : editingVersion ? versionInfo.pending : (demandOrder || versionInfo.active));
   if (!sourceRecord) {
@@ -23,7 +24,8 @@
     return;
   }
   const statusOverride = params.get('status');
-  const record = { ...sourceRecord, status: (historical || editingVersion ? null : statusOverride) || sourceRecord.status };
+  const record = { ...sourceRecord, status: planForm ? (planForm.readonly ? '待审核' : '创建')
+    : (historical || editingVersion ? null : statusOverride) || sourceRecord.status };
 
   const scope = document.getElementById('orderDetailForm');
   if (!scope) return;
@@ -43,7 +45,7 @@
     if (control.tagName === 'SELECT') {
       const option = Array.from(control.options).find((item) => item.value === String(value) || item.textContent.trim() === String(value));
       if (option) control.value = option.value;
-      else if (control.hasAttribute('data-order-extra-field')) {
+      else if ((planForm && value !== '') || control.hasAttribute('data-order-extra-field')) {
         control.add(new Option(String(value), String(value), false, true));
       }
     } else {
@@ -414,6 +416,7 @@
     record.orderConfirmationStatus = status;
     const field = document.querySelector('[data-order-confirmation-status-field]');
     if (field) {
+      field.hidden = (record.creationType || record.sourceType) !== '客户需求方案';
       const label = `客户协同状态：${status}`;
       field.textContent = label;
       field.setAttribute('aria-label', label);
@@ -474,8 +477,9 @@
     notify('success', '客户订单已确认；CRM 合同已自动生成并完成正本回收，合同状态已生效。');
   }
   function completeCustomerOrder() {
+    if (!guardEditPermission()) return;
     if (record.status === '已完结') return;
-    if (!['待履约', '履约中'].includes(record.status)) {
+    if (!versions.actionAllowed(record, 'complete')) {
       notify('error', '当前客户订单状态不允许完结，请刷新页面');
       return;
     }
@@ -486,6 +490,8 @@
   }
 
   function cancelOrderCompletion() {
+    if (!guardEditPermission()) return;
+    if (!versions.actionAllowed(record, 'reopen')) return;
     const status = versions.fulfillmentStatus(record);
     if (!versions.setStatus(record.no, status)) return notify('error', '取消完结失败，请重试。');
     setOrderStatus(status);
@@ -992,7 +998,7 @@
   }
 
   function applyRecord() {
-    setTitle(historical ? '客户订单历史版本' : editingVersion ? '客户订单修改单' : '客户订单详情');
+    setTitle(planForm ? '客户需求方案' : historical ? '客户订单历史版本' : editingVersion ? '客户订单修改单' : '客户订单详情');
     Object.entries(record.formFields || {}).forEach(([label, value]) => setControl(label, value));
     document.body.dataset.orderNo = record.no;
     document.body.dataset.viewMode = 'detail';
@@ -1031,6 +1037,7 @@
       }
     }
     renderConfirmationStatus(data.customerOrderConfirmationStatus(statusOverride && !historical && !editingVersion ? { status: record.status } : record));
+    document.getElementById('orderPausedNotice').hidden = !record.isPaused;
     const overviewNumber = document.getElementById('orderOverviewNumber');
     if (overviewNumber) {
       overviewNumber.textContent = record.no ? '(' + record.no + ')' : '';
@@ -1051,6 +1058,18 @@
     setControl('创建来源单号', record.creationSourceNo || '');
     setControl('来源类型', record.versionSourceType);
     setControl('来源单号', record.versionSourceNo || '');
+    const planField = document.getElementById('sourceDemandPlanField');
+    const bookingField = document.getElementById('bookingSourceNoField');
+    planField.hidden = !record.sourcePlanNo || Boolean(planForm);
+    bookingField.hidden = !record.bookingSourceNo;
+    if (record.sourcePlanNo && !planForm) {
+      const link = document.getElementById('sourceDemandPlanLink');
+      const query = new URLSearchParams({ no: record.demandNo, plan: record.sourcePlanNo, action: 'plans' });
+      if (window.self !== window.top) query.set('embed', '1');
+      link.href = 'customer-demand-detail-v3-prototype.html?' + query;
+      link.textContent = record.sourcePlanNo + ' · ' + record.sourcePlanVersion;
+    }
+    if (record.bookingSourceNo) setControl('股份订舱单号', record.bookingSourceNo);
     if (historical || editingVersion) {
       const number = document.getElementById('orderOverviewNumber');
       if (number) number.textContent = '(' + record.no + ' V' + record.orderVersion + ')';
@@ -1093,14 +1112,25 @@
   function applyDraft(draft) {
     if (!draft) return false;
     window.__restoredOrderDraft = draft;
-    Object.entries(draft.fields || {}).forEach(([label, value]) => { if (label === '版本号') return; setControl(label, value); });
+    const systemLabels = ['版本号', '订单创建类型', '创建来源单号', '来源类型', '来源单号'];
+    Object.entries(draft.fields || {}).forEach(([label, value]) => {
+      if (!systemLabels.includes(label)) setControl(label, value);
+    });
     if (Array.isArray(draft.consignments)) renderConsignments(draft.consignments);
     if (Array.isArray(draft.serviceScope)) renderServiceScope(draft.serviceScope);
     return true;
   }
 
   applyRecord();
-  const restoredDraft = !historical && !editingVersion && !demandOrder &&
+  if (planForm) {
+    for (const field of document.querySelectorAll('#contractSettingsSection [data-contract-setting]')) {
+      const value = record.contract?.[field.dataset.contractSetting];
+      if (value == null) continue;
+      const option = Array.from(field.options || []).find((item) => item.value === value || item.textContent.trim() === value);
+      field.value = option?.value ?? value;
+    }
+  }
+  const restoredDraft = !planForm && !historical && !editingVersion && !demandOrder &&
     record.orderVersion === '1.0' && ['创建', '驳回'].includes(record.status) && applyDraft(data.readDraft(orderNo));
   if (record.routeState) {
     window.__orderVersionRouteState = record.routeState;
@@ -1201,7 +1231,7 @@
   });
   cancelOrderBtn?.addEventListener('click', () => {
     if (!guardEditPermission()) return;
-    if (!['待履约', '履约中'].includes(record.status)) {
+    if (!versions.actionAllowed(record, 'cancel')) {
       notify('error', '当前客户订单状态不允许取消');
       return;
     }
@@ -1261,7 +1291,7 @@
   };
 
   bindCostProfitTabs(record);
-  if (!historical && !editingVersion && ['创建', '驳回'].includes(record.status)) {
+  if (!planForm && !historical && !editingVersion && ['创建', '驳回'].includes(record.status)) {
     ['input', 'change', 'click', 'keyup'].forEach((event) => scope.addEventListener(event, saveDraftSoon));
   }
 

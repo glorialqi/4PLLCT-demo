@@ -2,6 +2,7 @@
   'use strict';
 
   const ui = window.DemandUI;
+  const data = window.DemandData;
   const state = {
     status: 'all',
     page: 1,
@@ -27,19 +28,17 @@
     'pending', 'received', 'received', 'pending', 'received',
     'rejected', 'completed', 'pending'
   ];
-  const progressPattern = ['partial', 'none', 'complete', 'none', 'over', 'complete', 'partial', 'none', 'over', 'partial', 'none', 'complete'];
   const statusMeta = {
     created: { label: '创建', tone: 'closed' },
     pending: { label: '待接收', tone: 'pending' },
     received: { label: '执行中', tone: 'running' },
     rejected: { label: '已拒绝', tone: 'rejected' },
-    completed: { label: '已完成', tone: 'done' }
+    completed: { label: '完结', tone: 'done' }
   };
   const progressMeta = {
     none: { label: '未生成', tone: 'closed' },
     partial: { label: '部分生成', tone: 'pending' },
-    complete: { label: '已全部生成', tone: 'done' },
-    over: { label: '已全部生成 · 超额', tone: 'exception' }
+    complete: { label: '已全部生成', tone: 'done' }
   };
 
   const body = document.getElementById('demandTableBody');
@@ -51,7 +50,6 @@
   const pagerSummary = document.getElementById('pagerSummary');
   const prevPageBtn = document.getElementById('prevPageBtn');
   const nextPageBtn = document.getElementById('nextPageBtn');
-  const relatedOrdersDrawer = document.getElementById('relatedOrdersDrawer');
   const relationDialog = document.getElementById('relationDialog');
   const resetQueryBtn = document.getElementById('resetQueryBtn');
   const submitQueryBtn = document.getElementById('submitQueryBtn');
@@ -61,7 +59,7 @@
   const createdTo = document.getElementById('queryCreatedTo');
   const topRefreshBtn = document.getElementById('topRefreshBtn');
 
-  state.rows = window.DemandData.makeRows();
+  state.rows = data.makeRows({ latest: true });
 
   function statusClassForProgress(progress) {
     return progressMeta[progress] ? progressMeta[progress].tone : 'closed';
@@ -75,7 +73,6 @@
       sourceType: document.getElementById('querySourceType').value,
       sourceNo: document.getElementById('querySourceNo').value.trim().toLowerCase(),
       progress: document.getElementById('queryProgress').value,
-      hasPendingVersion: document.getElementById('queryHasPendingVersion').value,
       contact: document.getElementById('queryContact').value.trim().toLowerCase(),
       bizType: document.getElementById('queryBizType').value,
       serviceScope: document.getElementById('queryServiceScope').value,
@@ -95,11 +92,10 @@
       if (filters.sourceType && row.sourceType !== filters.sourceType) return false;
       if (filters.sourceNo && !row.sourceNo.toLowerCase().includes(filters.sourceNo)) return false;
       if (filters.progress && row.progress !== filters.progress) return false;
-      if (filters.hasPendingVersion && String(Boolean(row.hasPendingVersion)) !== (filters.hasPendingVersion === 'yes' ? 'true' : 'false')) return false;
       if (filters.contact && !row.contact.toLowerCase().includes(filters.contact)) return false;
       if (filters.bizType && row.bizType !== filters.bizType) return false;
       if (filters.serviceScope && !row.serviceScope.includes(filters.serviceScope)) return false;
-      if (filters.transportType && row.transportType !== filters.transportType) return false;
+      if (filters.transportType && !window.DemandData.selectionValues(row.transportType).includes(filters.transportType)) return false;
       if (filters.createdFrom && row.createdDate < filters.createdFrom) return false;
       if (filters.createdTo && row.createdDate > filters.createdTo) return false;
       return true;
@@ -111,6 +107,25 @@
     if (action) params.set('action', action);
     if (ui.embedded) params.set('embed', '1');
     return 'customer-demand-detail-v3-prototype.html?' + params.toString();
+  }
+
+  function openDemandDetail(url) {
+    if (window.self === window.top) {
+      window.location.href = url;
+      return;
+    }
+    rememberList();
+    const channel = new MessageChannel();
+    const fallback = window.setTimeout(() => {
+      channel.port1.close();
+      window.location.href = url;
+    }, 500);
+    channel.port1.onmessage = () => {
+      window.clearTimeout(fallback);
+      channel.port1.close();
+    };
+    window.parent.postMessage({ type: 'ct-open-demand-detail', url: new URL(url, location.href).href },
+      window.ExternalActions.targetOrigin, [channel.port2]);
   }
 
   function renderStatusTabs() {
@@ -192,7 +207,7 @@
           ui.showToast('拒绝结果保存失败，请重试', 'error');
           return false;
         }
-        state.rows = window.DemandData.makeRows();
+        state.rows = data.makeRows({ latest: true });
         renderRows();
         ui.showToast('租船订舱单 ' + row.demandNo + ' 已拒绝', 'success');
       }
@@ -204,7 +219,7 @@
     if (!items.length) return '<span class="demand-muted">--</span>';
     const lines = items.map((item) =>
       (item.name || '--') + ' ' + (item.qty == null ? '--' : item.qty) + ' ' + (item.unit || '') +
-      '，已生成 ' + (item.generatedQty == null ? 0 : item.generatedQty) + ' ' + (item.unit || '')
+      '，方案已覆盖 ' + item.covered + ' ' + (item.unit || '')
     );
     const visible = lines.length > 2 ? lines.slice(0, 2).concat(['等' + lines.length + '个商品']) : lines;
     return '<div class="demand-product-quantity" title="' + ui.escapeHtml(lines.join('\n')) + '">' +
@@ -221,29 +236,28 @@
     body.innerHTML = pageRows.map((row) => {
       const status = statusMeta[row.status];
       const progress = progressMeta[row.progress];
-      const viewCustomerOrdersAction = row.orderCount
-        ? '<button class="btn link" type="button" data-view-customer-orders="' + ui.escapeHtml(row.demandNo) + '">查看客户订单</button>'
-        : '';
+      const planLink = (label, action) => '<a class="btn link" href="' + ui.escapeHtml(detailUrl(row, action)) + '">' + label + '</a>';
       let rowActions = '';
       if (row.status === 'pending') {
         rowActions = '<button class="btn link" type="button" data-list-action="receive" data-demand-no="' + ui.escapeHtml(row.demandNo) + '">接收</button><button class="btn link" type="button" data-list-action="reject" data-demand-no="' + ui.escapeHtml(row.demandNo) + '">拒绝</button>';
-      } else if (row.status === 'received') {
-        rowActions = '<button class="btn link" type="button" data-create-customer-order="' + ui.escapeHtml(row.demandNo) + '">发起客户订单</button>';
+      } else if (data.canStartBookingPlan(row)) {
+        rowActions = planLink('发起客户需求方案', 'create-plan');
       }
-      rowActions += viewCustomerOrdersAction;
+      if (row.status === 'received' || row.status === 'completed' || row.plans.length) rowActions += planLink('查看方案', 'plans');
       return '<tr class="' + (row.hasPendingVersion ? 'has-pending-version' : '' ) + '" data-demand-no="' + ui.escapeHtml(row.demandNo) + '" data-status="' + row.status + '" tabindex="0">' +
         '<td class="sticky-no"><a class="cell-link" href="' + ui.escapeHtml(detailUrl(row)) + '">' + ui.escapeHtml(row.demandNo) + '</a></td>' +
-        '<td><span class="demand-version-chip">' + ui.escapeHtml(row.latestVersion || row.pendingVersion?.version || row.version || 'V1') + '</span></td>' +
-        '<td>' + ui.statusTag(status.label, status.tone) + '</td>' +
-        '<td>' + ui.statusTag(progress.label, progress.tone) + '</td>' +
+        '<td><span class="demand-version-chip">' + ui.escapeHtml(data.bookingVersionLabel(row.latestVersion || row.pendingVersion?.version || row.version)) + '</span></td>' +
+        '<td>' + ui.statusTag(status.label, status.tone) + (row.status === 'received' && row.stopsReceivingPlans
+          ? ' ' + ui.statusTag('停止接收方案', 'pending') : '') + '</td>' +
+        '<td class="booking-progress-col">' + ui.statusTag(progress.label, progress.tone) + '</td>' +
+        '<td class="booking-source-col nowrap">' + ui.escapeHtml(row.sourceNo || '--') + '</td>' +
         '<td><span class="truncate-cell" title="' + ui.escapeHtml(row.customer) + '">' + ui.escapeHtml(row.customer) + '</span></td>' +
+        '<td class="booking-quantity-col">' + renderProductQuantity(row) + '</td>' +
         '<td><span class="truncate-cell" title="' + ui.escapeHtml(row.ourCompany) + '">' + ui.escapeHtml(row.ourCompany) + '</span></td>' +
-        '<td>' + renderProductQuantity(row) + '</td>' +
         '<td><span class="demand-service-route" title="' + ui.escapeHtml(row.origin || '') + ' → ' + ui.escapeHtml(row.destination || '') + '">' + ui.escapeHtml(row.origin || '--') + ' → ' + ui.escapeHtml(row.destination || '--') + '</span></td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.latestShipmentDate || '--') + '</td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.sourceSystem) + '</td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.sourceType) + '</td>' +
-        '<td class="nowrap"><span class="cell-link">' + ui.escapeHtml(row.sourceNo) + '</span></td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.contact) + '</td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.receivedAt) + '</td>' +
         '<td class="nowrap">' + ui.escapeHtml(row.updatedAt) + '</td>' +
@@ -587,48 +601,32 @@
   }
 
   body.addEventListener('click', (event) => {
-    const createOrder = event.target.closest('[data-create-customer-order]');
-    if (createOrder) {
-      const row = window.DemandData.makeRows().find((item) => item.demandNo === createOrder.dataset.createCustomerOrder);
-      ui.openOrderProductDialog(row, (selectedIds) => {
-        const currentRow = window.DemandData.makeRows().find((item) => item.demandNo === row.demandNo);
-        if (currentRow?.status !== 'received') {
-          ui.showToast('租船订舱单状态已变化，请刷新后重试', 'error');
-          return false;
-        }
-        const url = new URL(detailUrl(currentRow, 'create-order'), window.location.href);
-        selectedIds.forEach((id) => url.searchParams.append('productId', id));
-        rememberList();
-        window.location.href = url.href;
-        return true;
-      });
-      return;
-    }
     const actionButton = event.target.closest('[data-list-action]');
     if (actionButton) {
       const row = state.rows.find((item) => item.demandNo === actionButton.dataset.demandNo);
       if (row) {
         const action = actionButton.dataset.listAction;
-        if (row.hasPendingVersion || window.DemandData.readRecord(row.demandNo)?.detail) {
-          window.location.href = detailUrl(row, action);
+        if (row.hasPendingVersion || row.dispatchedAt || data.readRecord(row.demandNo)?.detail) {
+          openDemandDetail(detailUrl(row, action));
         } else if (action === 'receive') openReceiveDialog(row);
         else openRejectDialog(row);
       }
       return;
     }
-    const button = event.target.closest('[data-view-customer-orders]');
-    if (!button) return;
-    ui.openRelatedOrdersDrawer(relatedOrdersDrawer, state.rows.find((row) => row.demandNo === button.dataset.viewCustomerOrders));
+    const link = event.target.closest('a[href]');
+    if (!link || window.self === window.top || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openDemandDetail(link.href);
   });
   body.addEventListener('dblclick', (event) => {
     if (event.target.closest('a, button, input, label')) return;
     const row = event.target.closest('tr[data-demand-no]');
-    if (row) window.location.href = row.querySelector('.sticky-no .cell-link').href;
+    if (row) openDemandDetail(row.querySelector('.sticky-no .cell-link').href);
   });
   body.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.target.closest('a, button, input')) return;
     const row = event.target.closest('tr[data-demand-no]');
-    if (row) window.location.href = row.querySelector('.sticky-no .cell-link').href;
+    if (row) openDemandDetail(row.querySelector('.sticky-no .cell-link').href);
   });
 
   topRefreshBtn.addEventListener('click', runQuery);
@@ -662,14 +660,38 @@
   }
 
   function refreshRows() {
-    state.rows = window.DemandData.makeRows();
+    state.rows = data.makeRows({ latest: true });
     renderRows();
   }
 
+  window.ExternalActions.register({
+    group: 'demand-list',
+    toolbar: document.querySelector('.demand-list-tabs-row'),
+    buttonClass: 'demand-command-btn',
+    getDocument: () => ({ hint: '租船订舱单列表' }),
+    actions: {
+      'demand-dispatch': {
+        enabled: () => true,
+        run: () => {
+          const no = data.dispatchBooking();
+          if (!no) return ui.showToast('下发失败，请重试', 'error');
+          resetQuery();
+          state.status = 'pending';
+          refreshRows();
+          tableScroll.scrollTop = 0;
+          ui.showToast('已下发租船订舱单 ' + no, 'success');
+        }
+      }
+    }
+  });
+
   const savedList = history.state?.demandList;
   if (savedList) {
-    Object.assign(state, { status: savedList.status, page: savedList.page, pageSize: savedList.pageSize });
-    Object.entries(savedList.values).forEach(([id, value]) => { if (document.getElementById(id)) document.getElementById(id).value = value; });
+    Object.assign(state, { status: statusMeta[savedList.status] ? savedList.status : 'all', page: savedList.page, pageSize: savedList.pageSize });
+    Object.entries(savedList.values).forEach(([id, value]) => {
+      const field = document.getElementById(id);
+      if (field) field.value = id === 'queryProgress' && value === 'over' ? 'complete' : value;
+    });
   }
   setExtendedVisible(Boolean(savedList?.expanded));
   renderRows();

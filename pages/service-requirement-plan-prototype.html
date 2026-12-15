@@ -36,17 +36,20 @@
     .plan-section { margin-top:16px; }
     .plan-section h3 { margin-bottom:8px; }
     .requirements { display:grid; gap:8px; margin:0; padding-left:18px; }
+    .plan-actions { display:flex; align-items:center; gap:12px; margin-top:12px; }
+    .plan-actions button { border:1px solid var(--ui-line); border-radius:4px; background:var(--ui-surface); color:var(--ui-text); cursor:pointer; padding:5px 12px; font:inherit; }
+    .plan-actions button:first-child { border-color:var(--ui-primary); color:var(--ui-primary); }
   </style>
 </head>
 <body>
   <main>
-    <header class="standalone"><h1>股份控制塔 · 服务要求方案</h1><a href="../index.html#customer-order-list">查看客户订单列表</a></header>
+    <header class="standalone"><h1>股份控制塔 · 服务要求方案</h1><a href="../index.html#customer-demand-list">查看租船订舱单列表</a></header>
     <section class="panel" aria-labelledby="plansTitle">
       <header class="panel-head"><h2 id="plansTitle">方案列表</h2></header>
-      <p class="empty" id="plansEmpty" hidden>暂无服务要求方案。可在客户订单的「内部自动触发动作」中点击「同步生成服务要求方案」。</p>
+      <p class="empty" id="plansEmpty" hidden>暂无服务要求方案。4PL 提交客户需求方案后自动回传。</p>
       <div class="table-wrap" id="planTable" tabindex="0" aria-label="服务要求方案列表" hidden>
         <table>
-          <thead><tr><th scope="col">方案编号</th><th scope="col">来源客户订单</th><th scope="col">客户</th><th scope="col">安排状态</th><th scope="col">服务范围</th><th scope="col">同步时间</th></tr></thead>
+          <thead><tr><th scope="col">方案编号</th><th scope="col">来源客户需求方案</th><th scope="col">关联客户订单</th><th scope="col">客户</th><th scope="col">方案状态</th><th scope="col">服务范围</th><th scope="col">同步时间</th></tr></thead>
           <tbody id="planRows"></tbody>
         </table>
       </div>
@@ -56,7 +59,8 @@
       <div class="panel-body" id="planContent"></div>
     </section>
   </main>
-  <script src="../assets/prototype-data.js?v=20261208b"></script>
+  <script src="../assets/customer-demand-data.js?v=20261215h"></script>
+  <script src="../assets/prototype-data.js?v=20261214d"></script>
   <script>
     (() => {
       const params = new URLSearchParams(location.search);
@@ -70,13 +74,20 @@
       const localTime = (time) => time ? formatTime.format(new Date(time)) : '—';
       const quantity = (value, unit) => value == null ? '—' : [value, unit].filter((part) => part != null && part !== '').join(' ');
       const listElement = (tag, value) => Object.assign(document.createElement(tag), { textContent: value || '—' });
-      let selectedOrder = params.get('order');
+      const planKey = (plan) => plan.sourcePlanNo || plan.orderNo;
+      let selectedKey = params.get('plan') || params.get('order');
 
       function renderPlan(plan) {
         detail.hidden = !plan;
         if (!plan) return;
         document.getElementById('planTitle').textContent = plan.no;
-        const fields = [
+        const fields = plan.sourcePlanNo ? [
+          ['来源客户需求方案', plan.sourcePlanNo], ['来源方案版本', plan.sourcePlanVersion], ['4PL 方案状态', plan.sourcePlanStatus],
+          ['来源客户需求单', [plan.demandNo, plan.demandVersion].filter(Boolean).join(' · ')], ['股份订舱单号', plan.sourceNo],
+          ['关联客户订单', plan.orderNo], ['客户', plan.customer], ['方案状态', plan.arrangementStatus],
+          ...(plan.reason ? [['驳回说明', plan.reason]] : []),
+          ['含税运费单价', quantity(plan.fields.price, plan.fields.currency)], ['运费条款', plan.fields.freightTerm]
+        ] : [
           ['来源客户订单', plan.orderNo], ['订单版本', 'V' + plan.orderVersion], ['来源单号', plan.sourceNo],
           ['客户', plan.customer], ['订单状态', plan.orderStatus], ['安排状态', plan.arrangementStatus],
           ['服务范围', plan.serviceScope.join('、')], ['订单数量', quantity(plan.total, plan.unit)],
@@ -89,6 +100,23 @@
           summary.append(field);
         }
         content.replaceChildren(summary);
+        if (plan.canDecide) {
+          const actions = document.createElement('div');
+          actions.className = 'plan-actions';
+          const message = document.createElement('span');
+          message.setAttribute('role', 'status');
+          for (const [label, result] of [['应用方案', '已应用'], ['驳回方案', '驳回']]) {
+            const button = listElement('button', label);
+            button.type = 'button';
+            button.addEventListener('click', () => {
+              if (window.DemandData.decideBookingPlan(plan.demandNo, plan.sourcePlanNo, result)) render();
+              else message.textContent = '方案状态已变化，请刷新后查看。';
+            });
+            actions.append(button);
+          }
+          actions.append(message);
+          content.append(actions);
+        }
         const products = plan.products.length ? plan.products : plan.goods ? [{ name: plan.goods, standardQty: plan.total, standardUnit: plan.unit }] : [];
         appendList('商品明细', products.map((product) =>
           [product.name, quantity(product.standardQty ?? product.count, product.standardUnit || product.unit), product.cargoDescription].filter(Boolean).join(' · ')
@@ -125,8 +153,8 @@
       }
 
       function render() {
-        const plans = window.PrototypeData.listServiceRequirementPlans();
-        const selected = plans.find((plan) => plan.orderNo === selectedOrder);
+        const plans = [...window.DemandData.listBookingPlanReceipts(), ...window.PrototypeData.listServiceRequirementPlans()];
+        const selected = plans.find((plan) => planKey(plan) === selectedKey) || plans[0];
         document.getElementById('plansEmpty').hidden = Boolean(plans.length);
         document.getElementById('planTable').hidden = !plans.length;
         rows.replaceChildren();
@@ -137,11 +165,12 @@
           button.className = 'link';
           button.setAttribute('aria-pressed', String(plan === selected));
           button.addEventListener('click', () => {
-            selectedOrder = plan.orderNo;
+            selectedKey = planKey(plan);
             for (const item of rows.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item === button));
             renderPlan(plan);
           });
           row.insertCell().append(button);
+          row.insertCell().textContent = plan.sourcePlanNo ? plan.sourcePlanNo + ' · ' + plan.sourcePlanVersion : '—';
           const orderLink = listElement('a', plan.orderNo);
           const url = new URL('customer-order-detail-prototype.html', location.href);
           url.searchParams.set('no', plan.orderNo);

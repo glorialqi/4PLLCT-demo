@@ -250,7 +250,7 @@
         { ...active.contract, formFields: active.formFields }, { ...pending.contract, formFields: pending.formFields }))
     ].join('') || '<p class="new-version-empty">当前生效版与修改单的内容一致。</p>';
     const submit = drawer.querySelector('#submitNewVersionBtn');
-    const editable = ['创建', '驳回'].includes(pending.status);
+    const editable = !active.isPaused && !pending.isPaused && ['创建', '驳回'].includes(pending.status);
     submit.hidden = !editable || !versions.canSubmit();
     submit.dataset.version = pending.orderVersion;
     const edit = drawer.querySelector('#editNewVersionBtn');

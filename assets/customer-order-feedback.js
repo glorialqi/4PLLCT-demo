@@ -9,6 +9,7 @@
   const orderNo = page.no;
   const root = document.documentElement;
   const params = new URLSearchParams(window.location.search);
+  const operator = document.body.dataset.currentUser || document.querySelector('.user-copy strong')?.textContent.trim() || '当前操作员';
   const nodeOrder = ['booking', 'vessel', 'loading'];
   const feedbackDataNodeOrder = ['booking', 'vessel', 'loading', 'acceptance'];
   const bookingCategories = [
@@ -378,12 +379,23 @@
     };
   }
 
-  const feedback = orderNo === 'CO-20260904-BREAKBULK' ? clone(demoFeedback) : fallbackFeedback();
+  const feedbackKey = 'ct:orderFeedback:' + orderNo;
+  let savedFeedback;
+  try { savedFeedback = JSON.parse(sessionStorage.getItem(feedbackKey)); } catch (_error) {}
+  const feedback = savedFeedback || (orderNo === 'CO-20260904-BREAKBULK' ? clone(demoFeedback) : fallbackFeedback());
   const dateLabels = {
     ETA: '预计到港时间 ETA', ATA: '实际到港时间 ATA', ETB: '预计靠泊时间 ETB', ATB: '实际靠泊时间 ATB',
     ETD: '预计离港时间 ETD', ATD: '实际离港时间 ATD'
   };
-  feedback.routes.forEach((route) => {
+  feedback.routes.forEach((route, index) => {
+    route.releaseState ??= feedback.releaseState;
+    route.updatedAt ??= feedback.updatedAt;
+    route.records ??= index === 0 ? clone(feedback.records) : [];
+    if (savedFeedback) {
+      const selected = route.vessels[route.vesselIndex];
+      if (selected) route.steps = route.steps.map((step) => selected[step.key] || step);
+      return;
+    }
     const vessel = route.steps.find((step) => step.key === 'vessel');
     const loading = route.steps.find((step) => step.key === 'loading');
     if (orderNo === 'CO-20260904-BREAKBULK') loading.sections.forEach((section, index) => {
@@ -427,6 +439,8 @@
   const cargoBody = document.getElementById('feedbackCargoBody');
   const cargoState = document.getElementById('feedbackCargoState');
   const confirmCargoBtn = document.getElementById('feedbackConfirmCargoBtn');
+  const requestAcceptanceBtn = document.getElementById('feedbackRequestAcceptanceBtn');
+  const viewAcceptanceBtn = document.getElementById('feedbackViewAcceptanceBtn');
   const rejectCargoBtn = document.getElementById('feedbackRejectCargoBtn');
   const vesselSummary = document.getElementById('feedbackVesselSummary');
   const vesselIdentity = document.getElementById('feedbackVesselIdentity');
@@ -590,10 +604,12 @@
     }).join('');
     const ready = rows.some((row) => row.reported > 0);
     cargoState.textContent = applyingHere ? '验收中' : review?.state || (ready ? '任务待确认' : '待反馈');
-    cargoState.className = 'feedback-state ' + (applyingHere ? 'is-active' : review ? 'is-error' : ready ? 'is-warning' : '');
+    cargoState.className = 'feedback-state ' + (applyingHere ? 'is-active' : review?.state === '已驳回' ? 'is-error' : review ? 'is-complete' : ready ? 'is-warning' : '');
     const reviewDisabled = isFeedbackReadOnly() || !ready || Boolean(review);
     confirmCargoBtn.disabled = reviewDisabled || applicationPort != null;
     rejectCargoBtn.disabled = reviewDisabled || applyingHere;
+    requestAcceptanceBtn.hidden = isFeedbackReadOnly() || applicationPort != null || !review?.quantities?.some(({ quantity }) => quantity > 0);
+    viewAcceptanceBtn.hidden = !applyingHere;
     const products = record.routeState?.routes?.flatMap((item) => item.items || []) || [];
     cargoBody.innerHTML = feedbackTable(
       ['贸易合同号', '合同类型', '项目号', '商品中文名', '标准数量/单位', '已反馈数量/单位', '待反馈数量/单位', '确认数量', '客户'],
@@ -603,7 +619,8 @@
         const contract = goods.tradeContractNo || stepMap.acceptance?.sections[0]?.table?.rows.find((row) => row[1] === name)?.[0];
         return [contract || '—', goods.tradeContractType || '—', record.projectNo || '—', name,
           quantityText(planned, unit), quantityText(reported, unit), quantityText(Math.max(0, planned - reported), unit),
-          '—', record.customer || '—'];
+          review?.quantities?.some((item) => item.name === name)
+            ? quantityText(review.quantities.find((item) => item.name === name).quantity, unit) : '—', record.customer || '—'];
       }), '货物反馈信息'
     );
   }
@@ -699,19 +716,33 @@
 
   function showTracking() {
     const route = routeById(feedback.currentRouteId);
+    const ship = stepMap.vessel?.sections[0];
+    const title = [vesselName(stepMap.vessel), fieldValue(ship, '航次'), route.name].filter(Boolean).join(' · ');
+    const actualEvents = stepMap.loading.sections.flatMap((section, index) =>
+      ['ATA', 'ATB', 'ATD'].map((label) => ({
+        port: portName(route, section, index), label: dateLabels[label], time: fieldValue(section, label)
+      })).filter(({ time }) => time))
+      .sort((left, right) => right.time.localeCompare(left.time));
+    const latest = actualEvents[0];
     const ports = stepMap.loading.sections.map((section, index) => `<li>
       <h3>${escapeHtml(portName(route, section, index))}</h3>
-      <dl class="feedback-field-grid">${['ATA', 'ATB', 'ATD'].map((label) => fieldHtml([dateLabels[label], fieldValue(section, label) || '—'])).join('')}</dl>
+      <dl class="feedback-field-grid">${['ETA', 'ATA', 'ETB', 'ATB', 'ETD', 'ATD'].map((label) => fieldHtml([dateLabels[label], fieldValue(section, label) || '—'])).join('')}</dl>
     </li>`).join('');
-    showTaskDialog('实时轨迹跟踪', `<p class="feedback-task-route">${escapeHtml(vesselName(stepMap.vessel) || route.name)}</p>
-      <p class="feedback-track-note">实时船位暂无数据，以下为已登记的港口轨迹。</p><ol class="feedback-track-ports">${ports}</ol>`);
+    const latestText = latest ? [latest.port, latest.label, latest.time].join(' · ') : '暂无实际港口动态';
+    showTaskDialog('实时轨迹跟踪', `<p class="feedback-task-route">${escapeHtml(title)}</p>
+      <dl class="feedback-field-grid">
+        ${fieldHtml(['最新动态', latestText])}
+        ${fieldHtml(['实时船位', '暂无船位数据'])}
+        ${fieldHtml(['IMO', fieldValue(ship, 'IMO') || '—'])}
+        ${fieldHtml(['MMSI', fieldValue(ship, 'MMSI') || '—'])}
+      </dl><ol class="feedback-track-ports">${ports}</ol>`);
   }
 
-  function noteFeedback(title, text) {
-    const stamp = currentTimestamp();
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, title, text, (record.sales || '当前操作员') + ' · ' + feedback.version]);
+  function noteFeedback(title, text, stamp = currentTimestamp()) {
+    const route = routeById(feedback.currentRouteId);
+    route.updatedAt = stamp;
+    route.releaseState = '待反馈';
+    route.records.unshift([stamp, title, text, operator + ' · ' + feedback.version]);
   }
 
   function rejectCargo() {
@@ -726,6 +757,33 @@
       noteFeedback('货物反馈已驳回', route.name + ' · ' + port);
       renderAll();
       showToast('当前港口的货物反馈已驳回。');
+    });
+  }
+
+  function confirmCargo() {
+    if (confirmCargoBtn.disabled) return;
+    const route = routeById(feedback.currentRouteId);
+    const portIndex = route.cargoPort;
+    const rows = cargoRows(route, portIndex).filter(({ reported }) => reported > 0);
+    const fields = rows.map(({ name, planned, reported, unit }) => {
+      const max = Math.min(planned, reported);
+      return `<label class="field"><span class="field-label">${escapeHtml(name)}（最多 ${escapeHtml(quantityText(max, unit))}）</span>
+        <input class="control" type="number" min="0" max="${max}" step="any" required value="${max}" data-cargo-confirm></label>`;
+    }).join('');
+    showTaskDialog('确认签收数量', fields + '<p id="cargoConfirmError" role="alert"></p>', '确认签收', () => {
+      const inputs = [...taskDialogBody.querySelectorAll('[data-cargo-confirm]')];
+      if (inputs.some((input) => !input.checkValidity()) || !inputs.some((input) => input.valueAsNumber > 0)) {
+        document.getElementById('cargoConfirmError').textContent = '请填写有效的签收数量，至少一项大于零。';
+        return false;
+      }
+      route.cargoReviews ||= [];
+      const quantities = rows.map((row, index) => ({ ...row, quantity: inputs[index].valueAsNumber }));
+      const stamp = currentTimestamp();
+      route.cargoReviews[portIndex] = { state: '已确认签收', quantities, operator, time: stamp };
+      const summary = quantities.map(({ name, quantity, unit }) => name + ' ' + quantityText(quantity, unit)).join('、');
+      noteFeedback('签收数量已确认', portName(route, stepMap.loading.sections[portIndex], portIndex) + ' · ' + summary, stamp);
+      renderAll();
+      showToast('已记录签收数量。');
     });
   }
 
@@ -786,11 +844,12 @@
   }
 
   function renderRecords() {
-    if (!feedback.records.length) {
+    const records = routeById(feedback.currentRouteId).records;
+    if (!records.length) {
       recordsList.innerHTML = '<li><span class="feedback-record-time">暂无记录</span><span class="feedback-record-main"><strong>尚未产生客户反馈记录</strong><span>完成节点更新后，反馈记录会在这里形成可追溯的版本。</span></span><span class="feedback-record-owner">--</span></li>';
       return;
     }
-    recordsList.innerHTML = feedback.records.map((row) => `<li><span class="feedback-record-time">${escapeHtml(row[0])}</span><span class="feedback-record-main"><strong>${escapeHtml(row[1])}</strong><span>${escapeHtml(row[2])}</span></span><span class="feedback-record-owner">${escapeHtml(row[3])}</span></li>`).join('');
+    recordsList.innerHTML = records.map((row) => `<li><span class="feedback-record-time">${escapeHtml(row[0])}</span><span class="feedback-record-main"><strong>${escapeHtml(row[1])}</strong><span>${escapeHtml(row[2])}</span></span><span class="feedback-record-owner">${escapeHtml(row[3])}</span></li>`).join('');
   }
 
   function currentTimestamp() {
@@ -1064,9 +1123,7 @@
     const shortStamp = stamp.slice(5);
     const editedSteps = activeEditSection.keys.map((key) => stepMap[key]).filter(Boolean);
     editedSteps.forEach((step) => { step.time = shortStamp; });
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, pendingVessel ? '船舶已新增' : activeEditSection.title + '已保存', editedSteps.map((step) => step.title).join('、'), (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    noteFeedback(pendingVessel ? '船舶已新增' : activeEditSection.title + '已保存', editedSteps.map((step) => step.title).join('、'), stamp);
     closeEdit();
     renderAll();
     showToast('履约信息已保存，当前版本标记为待反馈。');
@@ -1127,14 +1184,7 @@
     vessel.time = shortStamp;
     vessel.declarationRecords ||= [];
     vessel.declarationRecords.unshift([stamp, declared ? '宣船' : '取消宣船', vesselName(vessel) || '—']);
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([
-      stamp,
-      declared ? '宣船已完成' : '已取消宣船',
-      declared ? '船舶宣船信息已更新为“已宣船”。' : '船舶宣船信息已更新为“未宣船”。',
-      (record.sales || '当前操作员') + ' · ' + feedback.version
-    ]);
+    noteFeedback(declared ? '宣船已完成' : '已取消宣船', vesselName(vessel) || '当前船舶', stamp);
     renderAll();
     showToast(declared ? '宣船已完成。' : '已取消宣船。');
   }
@@ -1183,18 +1233,14 @@
   function renderAcceptanceModal() {
     const step = ensureAcceptanceStep();
     const table = acceptanceTable();
-    const rows = (table?.rows || []).map((row, index) => {
-      const stored = Array.isArray(step.acceptanceQuantities) ? step.acceptanceQuantities[index] : null;
-      const pendingQty = row[3] == null ? '' : String(row[3]);
-      const pendingNumeric = pendingQty.replace(/[^0-9.-]/g, '');
+    const route = routeById(feedback.currentRouteId);
+    const quantities = route.cargoReviews?.[route.cargoPort]?.quantities?.filter(({ quantity }) => quantity > 0) || [];
+    const rows = quantities.map(({ name, reported, quantity, unit }, index) => {
+      const existing = table?.rows.find((row) => row[1] === name);
       return {
-        productName: row[1] || '--',
-        feedbackQty: row[2] == null ? '--' : row[2],
-        pendingQty: pendingQty || '--',
-        acceptanceQty: stored == null ? pendingNumeric : stored,
-        standardUnit: '吨',
-        destination: row[5] || '--',
-        tradeContractNo: 'HT-2026-001'
+        productName: name, feedbackQty: reported, pendingQty: quantity,
+        acceptanceQty: step.acceptanceQuantities?.[index] ?? quantity, standardUnit: unit,
+        destination: existing?.[5] || route.destination || '—', tradeContractNo: existing?.[0] || '—'
       };
     });
     if (!rows.length) {
@@ -1205,7 +1251,7 @@
       const quantity = escapeHtml(row.acceptanceQty);
       const quantityCell = acceptanceViewOnly
         ? `<td class="acceptance-quantity-readonly">${quantity || '--'}</td>`
-        : `<td><input class="control acceptance-quantity-input" type="number" min="0" step="0.01" value="${quantity}" data-acceptance-quantity aria-label="本次验收数量"></td>`;
+        : `<td><input class="control acceptance-quantity-input" type="number" min="0" max="${row.pendingQty}" step="any" required value="${quantity}" data-acceptance-quantity aria-label="本次验收数量"></td>`;
       return `<tr>
         <td>${escapeHtml(row.productName)}</td><td>${escapeHtml(row.feedbackQty)}</td><td>${escapeHtml(row.pendingQty)}</td>
         ${quantityCell}<td>${escapeHtml(row.standardUnit)}</td><td>${escapeHtml(row.destination)}</td><td>${escapeHtml(row.tradeContractNo)}</td>
@@ -1214,7 +1260,7 @@
     acceptanceBody.innerHTML = `<div class="feedback-table-section"><div class="feedback-subsection-head"><span class="feedback-subsection-title">验收商品清单</span></div><div class="feedback-table-wrap"><table class="feedback-detail-table"><thead><tr><th>商品中文名</th><th>已反馈数量</th><th>待验收数量</th><th>本次验收数量</th><th>标准单位</th><th>目的地</th><th>贸易合同号</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
   }
   function openAcceptance(viewOnly) {
-    if (!acceptanceBackdrop || (!viewOnly && confirmCargoBtn.disabled)) return;
+    if (!acceptanceBackdrop || (!viewOnly && requestAcceptanceBtn.hidden)) return;
     acceptanceViewOnly = Boolean(viewOnly);
     acceptanceReturnFocus = document.activeElement;
     renderAcceptanceModal();
@@ -1223,7 +1269,9 @@
     const cancel = document.getElementById('feedbackAcceptanceCancel');
     const submit = document.getElementById('feedbackAcceptanceSubmit');
     if (title) title.textContent = acceptanceViewOnly ? '查看验收申请' : '发起验收申请';
-    if (subtitle) subtitle.textContent = acceptanceViewOnly ? '查看当前任务的验收申请信息，字段不可编辑。' : '请确认以下验收商品清单后发起验收申请。';
+    if (subtitle) subtitle.textContent = acceptanceViewOnly
+      ? (stepMap.acceptance?.sections[0]?.fields || []).slice(2, 4).map(([label, value]) => label + ' ' + value).join(' · ')
+      : '请确认以下验收商品清单后发起验收申请。';
     if (cancel) cancel.textContent = acceptanceViewOnly ? '关闭' : '取消';
     if (submit) submit.hidden = acceptanceViewOnly;
     acceptanceBackdrop.hidden = false;
@@ -1247,15 +1295,22 @@
   }
 
   function submitAcceptance() {
-    if (acceptanceViewOnly || confirmCargoBtn.disabled || acceptanceBackdrop.hidden) return;
+    if (acceptanceViewOnly || requestAcceptanceBtn.hidden || acceptanceBackdrop.hidden) return;
+    const quantities = [...acceptanceBody.querySelectorAll('[data-acceptance-quantity]')];
+    const invalid = quantities.find((input) => !input.checkValidity());
+    if (invalid) { invalid.reportValidity(); return; }
+    if (!quantities.some((input) => input.valueAsNumber > 0)) {
+      document.getElementById('feedbackAcceptanceSubtitle').textContent = '至少一项本次验收数量须大于零。';
+      return;
+    }
     const step = ensureAcceptanceStep();
     if (!step) return;
     const stamp = currentTimestamp();
     const shortStamp = stamp.slice(5);
-    step.acceptanceQuantities = Array.from(acceptanceBody.querySelectorAll('[data-acceptance-quantity]')).map((input) => Number(input.value || 0));
+    step.acceptanceQuantities = quantities.map((input) => input.valueAsNumber);
     updateAcceptanceField('验收状态', '验收中');
     updateAcceptanceField('验收申请提交时间', stamp);
-    updateAcceptanceField('验收申请提交人', record.sales || '当前操作员');
+    updateAcceptanceField('验收申请提交人', operator);
     step.status = 'active';
     const currentRoute = routeById(feedback.currentRouteId);
     step.acceptancePort = currentRoute.cargoPort;
@@ -1263,9 +1318,7 @@
     if (currentLoadingStep) currentLoadingStep.acceptanceState = '验收中';
     step.time = shortStamp;
     if (stepMap.loading) { stepMap.loading.status = 'complete'; stepMap.loading.time = shortStamp; }
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, '验收申请已发起', '验收申请已提交，等待验收处理。', (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    noteFeedback('验收申请已发起', '验收申请已提交，等待验收处理。', stamp);
     closeAcceptance();
     renderAll();
     showToast('验收申请已发起。');
@@ -1383,10 +1436,7 @@
       acceptanceStep.sections[0].table.columns = ['贸易合同号', '商品中文名', '已反馈数量', '待验收数量', '标准单位', '目的地'];
       acceptanceStep.sections[0].table.rows = clone(option.acceptanceProducts);
     }
-    const stamp = currentTimestamp();
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, '已拷贝下游供应商反馈', `${option.entrustNo} · ${option.taskNo} ${option.taskName} · ${option.supplier}`, (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    noteFeedback('已拷贝下游供应商反馈', `${option.entrustNo} · ${option.taskNo} ${option.taskName} · ${option.supplier}`);
     closeSupplierFeedback();
     renderAll();
     showToast('下游供应商反馈已拷贝到履约反馈。');
@@ -1436,10 +1486,7 @@
     if (!step || !type || !files.length) return;
     step.docs = step.docs || [];
     files.forEach((file) => step.docs.push([file.name, type, attachmentPort]));
-    const stamp = currentTimestamp();
-    feedback.updatedAt = stamp;
-    feedback.releaseState = '待反馈';
-    feedback.records.unshift([stamp, '附件已上传', `${step.title}：${files.map((file) => file.name).join('、')}（${type}）`, (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    noteFeedback('附件已上传', `${step.title}：${files.map((file) => file.name).join('、')}（${type}）`);
     closeAttachment();
     renderAll();
     showToast(`已上传 ${files.length} 个附件到“${step.title}”。`);
@@ -1452,11 +1499,14 @@
     renderDetail(route);
     renderRecords();
     syncDeclarationActions();
+    document.getElementById('feedbackReleaseState').textContent = route.releaseState;
+    try { sessionStorage.setItem(feedbackKey, JSON.stringify(feedback)); } catch (_error) {}
   }
 
   function isFeedbackReadOnly() {
     const status = document.getElementById('orderStatusField')?.textContent.trim();
-    return ['已完结', '已取消'].includes(status);
+    return page.historical || record.isPaused || ['已完结', '已取消', '已作废'].includes(status) ||
+      Boolean(window.PrototypeAccess && !window.PrototypeAccess.can('customerOrders.edit'));
   }
 
   let orderScrollTop = 0;
@@ -1501,12 +1551,15 @@
   }
 
   function previewMarkup() {
-    const step = stepMap[activeKey] || feedback.steps[0];
+    return feedback.steps.filter((step) => nodeOrder.includes(step.key)).map(previewNodeMarkup).join('');
+  }
+
+  function previewNodeMarkup(step) {
     const sections = step.sections.map((section) => `<section class="feedback-preview-section"><h3>${escapeHtml(section.title)}</h3><dl>${section.fields.map((field) => `<dt>${escapeHtml(field[0])}</dt><dd>${escapeHtml(field[1] || '--')}</dd>`).join('')}</dl>${section.table ? `<div class="feedback-preview-table"><table><thead><tr>${section.table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${(section.table.rows || []).map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell == null ? '--' : cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('');
     const docs = step.docs && step.docs.length
       ? `<section class="feedback-preview-section"><h3>附件</h3><div class="feedback-doc-list">${step.docs.map((doc) => `<span class="feedback-doc"><svg aria-hidden="true"><use href="#p-doc"/></svg>${escapeHtml(doc[0])}<span class="feedback-node-meta">${escapeHtml(doc[1])}</span></span>`).join('')}</div></section>`
       : '';
-    return sections + docs;
+    return '<h3>' + escapeHtml(step.title) + '</h3>' + sections + docs;
   }
 
   function openPreview() {
@@ -1514,8 +1567,9 @@
     previewReturnFocus = document.activeElement;
     previewTitle.textContent = '客户版履约反馈';
     const currentRoute = routeById(feedback.currentRouteId);
-    previewSubtitle.textContent = `${orderNo}${currentRoute ? ' · ' + currentRoute.name : ''} · ${feedback.version} · ${feedback.updatedAt}`;
+    previewSubtitle.textContent = `${orderNo}${currentRoute ? ' · ' + currentRoute.name : ''} · ${feedback.version} · ${routeById(feedback.currentRouteId).updatedAt}`;
     previewBody.innerHTML = previewMarkup();
+    previewPrimary.hidden = isFeedbackReadOnly();
     previewBackdrop.hidden = false;
     document.getElementById('feedbackPreviewClose')?.focus();
   }
@@ -1527,21 +1581,19 @@
   }
 
   function sendFeedback() {
-    if (!window.confirm('确认将当前客户可见版本反馈给客户？')) return;
-    feedback.releaseState = '已反馈客户';
-    const now = new Date();
-    const stamp = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-') + ' ' + [String(now.getHours()).padStart(2, '0'), String(now.getMinutes()).padStart(2, '0')].join(':');
-    feedback.updatedAt = stamp;
-    feedback.records.unshift([stamp, '客户版履约反馈已发送', '当前客户可见版本已生成并发送，等待客户查看。', (record.sales || '当前操作员') + ' · ' + feedback.version]);
+    if (isFeedbackReadOnly() || !window.confirm('确认将当前客户可见版本反馈给客户？')) return;
+    const route = routeById(feedback.currentRouteId);
+    noteFeedback('客户版履约反馈已发送', '当前客户可见版本已生成并发送，等待客户查看。');
+    route.releaseState = '已反馈客户';
+    route.publishedFeedback = { version: feedback.version, timestamp: route.updatedAt, steps: clone(route.steps) };
     closePreview();
     renderAll();
     showToast('客户履约反馈已发送，已生成最新反馈记录。');
   }
 
   function downloadConfirmation() {
-    const step = stepMap[activeKey] || feedback.steps[0];
-    const nodeRows = step.sections.map((section) => `<h2>${escapeHtml(section.title)}</h2><table>${section.fields.map((field) => `<tr><th>${escapeHtml(field[0])}</th><td>${escapeHtml(field[1] || '--')}</td></tr>`).join('')}</table>${section.table ? `<table><thead><tr>${section.table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${(section.table.rows || []).map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell == null ? '--' : cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}`).join('');
-    const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>客户履约反馈 ${escapeHtml(orderNo)}</title><style>body{font-family:"Microsoft YaHei",sans-serif;color:#23344d;margin:32px}h1{font-size:20px}h2{font-size:14px;margin-top:24px}table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #dce3ed;padding:8px;text-align:left;font-size:12px}th{background:#f8fafc;color:#5b6778}p{font-size:12px;color:#5b6778}</style><h1>客户履约反馈</h1><p>订单号：${escapeHtml(orderNo)}　版本：${escapeHtml(feedback.version)}　更新时间：${escapeHtml(feedback.updatedAt)}</p>${nodeRows}<p>该文件由 4PL 控制塔原型生成，仅用于客户沟通演示。</p></html>`;
+    const nodeRows = previewMarkup();
+    const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>客户履约反馈 ${escapeHtml(orderNo)}</title><style>body{font-family:"Microsoft YaHei",sans-serif;color:#23344d;margin:32px}h1{font-size:20px}h2{font-size:14px;margin-top:24px}table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #dce3ed;padding:8px;text-align:left;font-size:12px}th{background:#f8fafc;color:#5b6778}p{font-size:12px;color:#5b6778}</style><h1>客户履约反馈</h1><p>订单号：${escapeHtml(orderNo)}　版本：${escapeHtml(feedback.version)}　更新时间：${escapeHtml(routeById(feedback.currentRouteId).updatedAt)}</p>${nodeRows}<p>该文件由 4PL 控制塔原型生成，仅用于客户沟通演示。</p></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1618,7 +1670,9 @@
   });
   document.getElementById('feedbackTaskDetailsBtn').addEventListener('click', showTaskDetails);
   document.getElementById('feedbackTrackBtn').addEventListener('click', showTracking);
-  confirmCargoBtn.addEventListener('click', () => openAcceptance(false));
+  confirmCargoBtn.addEventListener('click', confirmCargo);
+  requestAcceptanceBtn.addEventListener('click', () => openAcceptance(false));
+  viewAcceptanceBtn.addEventListener('click', () => openAcceptance(true));
   rejectCargoBtn.addEventListener('click', rejectCargo);
   addVesselBtn.addEventListener('click', () => openEdit(addVesselBtn, true));
   document.getElementById('feedbackVesselHistoryBtn').addEventListener('click', showVesselHistory);
@@ -1634,8 +1688,7 @@
     const onConfirm = taskDialogConfirm;
     if (event.submitter?.value !== 'confirm' || !onConfirm) return;
     event.preventDefault();
-    taskDialog.close();
-    onConfirm();
+    if (onConfirm() !== false && taskDialog.open) taskDialog.close();
   });
   taskDialogBody.addEventListener('click', (event) => {
     const file = event.target.closest('[data-feedback-doc]');
@@ -1701,6 +1754,9 @@
   declareVesselBtn?.addEventListener('click', () => updateDeclaration(true));
   cancelDeclarationBtn?.addEventListener('click', () => updateDeclaration(false));
   previewPrimary?.addEventListener('click', sendFeedback);
+  document.getElementById('feedbackPreviewBtn').addEventListener('click', openPreview);
+  document.getElementById('feedbackRecordsBtn').addEventListener('click', openRecords);
+  document.getElementById('feedbackDownloadBtn').addEventListener('click', downloadConfirmation);
   document.getElementById('feedbackPreviewClose')?.addEventListener('click', closePreview);
   document.getElementById('feedbackPreviewCancel')?.addEventListener('click', closePreview);
   previewBackdrop?.addEventListener('click', (event) => { if (event.target === previewBackdrop) closePreview(); });
@@ -1734,6 +1790,7 @@
     syncDeclarationActions();
   };
   applyFeedbackReadOnly();
+  window.addEventListener('load', applyFeedbackReadOnly);
   const feedbackStatusField = document.getElementById('orderStatusField');
   if (feedbackStatusField) {
     new MutationObserver(applyFeedbackReadOnly).observe(feedbackStatusField, { childList: true, characterData: true, subtree: true });

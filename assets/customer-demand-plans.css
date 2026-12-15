@@ -1,0 +1,316 @@
+.demand-title-line .demand-title-number {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.demand-page-identity:has(.booking-reception-warning:not([hidden])) {
+  flex-basis: max-content;
+}
+
+.booking-reception-warning {
+  color: var(--ui-danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.booking-view-switch,
+.booking-plan-tabs:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+:is(.booking-view-switch, .booking-plan-tabs) [role="tab"] {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ui-text-secondary);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+
+:is(.booking-view-switch, .booking-plan-tabs) [role="tab"]:hover,
+:is(.booking-view-switch, .booking-plan-tabs) [aria-selected="true"] {
+  color: var(--ui-primary);
+}
+
+:is(.booking-view-switch, .booking-plan-tabs) [aria-selected="true"] {
+  border-bottom-color: var(--ui-primary);
+  font-weight: 600;
+}
+
+#bookingPlanCount {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  text-align: center;
+  font-size: 11px;
+}
+
+.booking-version-notice,
+.booking-plan-alert {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-secondary);
+}
+
+.booking-version-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.booking-plan-alert {
+  background: var(--ui-danger-soft);
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+}
+
+.booking-plans-head,
+.booking-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.booking-plan-tabs {
+  position: relative;
+  max-width: 100%;
+  padding-inline: 12px;
+  overflow-x: auto;
+}
+
+.booking-plan-tab-entry {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+.booking-plan-tabs [role="tab"] {
+  display: grid;
+  grid-template-columns: max-content repeat(5, max-content);
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.booking-plan-tabs [role="tab"]:focus-visible {
+  outline-offset: -3px;
+}
+
+.booking-plan-tabs [role="tab"] > span {
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+}
+
+.booking-plan-tabs .booking-plan-tab-title {
+  color: var(--ui-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.booking-plan-tabs [role="tab"] .status-tag {
+  margin-left: 2px;
+}
+
+.booking-plan-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 0;
+  border-bottom: 2px solid transparent;
+}
+
+.booking-plan-tab-actions .btn {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.booking-preview-head h3,
+.booking-plan-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.booking-plan-preview {
+  min-width: 0;
+}
+
+.booking-preview-head {
+  padding: 12px;
+  border-bottom: 1px solid var(--ui-line);
+  justify-content: flex-end;
+}
+
+.booking-preview-head h3 span {
+  margin-left: 5px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.booking-plan-badges,
+.booking-preview-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.booking-muted {
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+}
+
+.booking-preview-body,
+.booking-drawer-body {
+  padding: 12px;
+}
+
+.booking-plan-section + .booking-plan-section {
+  margin-top: 16px;
+}
+
+.booking-plan-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.booking-plan-field dt,
+.booking-plan-form-field > span {
+  color: var(--ui-text-secondary);
+}
+
+.booking-plan-field dd {
+  min-height: 30px;
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  background: var(--ui-surface-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.booking-plan-field a {
+  white-space: normal;
+  color: var(--ui-primary);
+}
+
+.booking-plan-field a:hover {
+  text-decoration: underline;
+}
+
+.booking-plans-head .booking-muted {
+  margin-right: auto;
+}
+
+.booking-plan-empty {
+  display: grid;
+  align-content: center;
+  min-height: 250px;
+  padding: 16px;
+  text-align: center;
+}
+
+.booking-plan-empty p {
+  margin: 6px 0 0;
+  color: var(--ui-text-secondary);
+}
+
+dialog.booking-plan-drawer {
+  width: min(840px, 100vw);
+}
+
+dialog.booking-plan-drawer > form {
+  max-height: none;
+  background: var(--ui-surface);
+}
+
+.booking-plan-order-frame {
+  display: block;
+  width: 100%;
+  height: min(880px, 80vh);
+  min-height: 360px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+}
+
+dialog.booking-plan-form-drawer {
+  width: 80vw;
+}
+
+.booking-plan-form-drawer .booking-plan-order-frame {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.booking-plan-availability {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--ui-text-secondary);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.booking-plan-form-field {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.booking-plan-form-field .control {
+  width: 100%;
+  min-width: 0;
+}
+
+.booking-preview-actions a.btn {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 850px) {
+  .booking-plan-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.booking-plan-fields.booking-plan-links {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .booking-plan-fields.booking-plan-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .booking-plan-fields.booking-plan-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

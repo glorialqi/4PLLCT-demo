@@ -5,19 +5,19 @@
     "service-requirement-plans": {
       domain: "股份控制塔",
       title: "服务要求方案",
-      description: "查看从客户订单同步的服务要求方案",
+      description: "查看 4PL 客户需求方案的回传结果",
       file: "pages/service-requirement-plan-prototype.html"
     },
     "customer-demand-list": {
       domain: "4PL控制塔",
       title: "租船订舱单列表",
-      description: "接收股份控制塔服务要求并跟踪客户订单生成进度",
+      description: "接收股份控制塔订舱单并跟踪方案生成进度",
       file: "pages/customer-demand-list-prototype.html"
     },
     "customer-demand-detail": {
       domain: "4PL控制塔",
       title: "租船订舱单详情",
-      description: "核对股份服务要求、货物行与来源附件",
+      description: "核对股份订舱要求，查看客户需求方案及关联订单",
       file: "pages/customer-demand-detail-v3-prototype.html?no=XQ202610280031"
     },
     "customer-order-list": {
@@ -109,6 +109,12 @@
     demandDetailFrame.src = url.href;
   }
 
+  function loadDemandDetail(url) {
+    if (demandDetailFrame.src === url.href) return;
+    loadedPages.delete("customer-demand-detail");
+    demandDetailFrame.src = url.href;
+  }
+
   function requestActionMenus() {
     actionMenus.forEach((menu) => menu.request());
   }
@@ -164,10 +170,10 @@
     pageTitle.textContent = config.title;
     pageDescription.textContent = config.description;
     openStandalone.href = config.file;
-    const draftUrl = demandDraftUrl();
-    if (key === "customer-demand-detail" && draftUrl) {
-      draftUrl.searchParams.delete("embed");
-      openStandalone.href = draftUrl.href;
+    if (key === "customer-demand-detail") {
+      const url = new URL(demandDetailFrame.src);
+      url.searchParams.delete("embed");
+      openStandalone.href = url.href;
     }
     const logisticsDraftOpen = Boolean(logisticsUrl && logisticsUrl.searchParams.get("mode") === "create");
     pageTitle.hidden = logisticsDraftOpen;
@@ -189,7 +195,7 @@
       }
     }
 
-    const returningToDemandList = key === "customer-demand-list" && previousPage === "customer-demand-detail" && draftUrl;
+    const returningToDemandList = key === "customer-demand-list" && previousPage === "customer-demand-detail";
     if ((key === "customer-order-list" || key === "customer-order-tracking" || key === "customer-demand-list" || key === "logistics-demand" || key === "logistics-demand-bill-fee" || key === "logistics-demand-multiroute-list") && previousPage && previousPage !== key && !returningToDemandList) {
       const frame = frames.find((item) => item.dataset.page === key);
       if (frame) {
@@ -207,15 +213,19 @@
     requestActionMenus();
 
     if (updateHash && window.location.hash !== "#" + key) {
-      const demandDraftNo = key === "customer-demand-detail" && draftUrl?.searchParams.get("no");
-      window.history.pushState(demandDraftNo ? { demandDraftNo } : null, "", "#" + key);
+      const demandDetailUrl = key === "customer-demand-detail" ? demandDetailFrame.src : null;
+      window.history.pushState(demandDetailUrl ? { demandDetailUrl } : null, "", "#" + key);
     }
   }
 
   function activatePageFromHistory() {
     const key = pageFromHash();
-    const no = window.history.state?.demandDraftNo;
-    if (key === "customer-demand-detail" && no) loadDemandDraft(no);
+    if (key === "customer-demand-detail") {
+      const url = window.history.state?.demandDetailUrl;
+      const no = window.history.state?.demandDraftNo;
+      if (url) loadDemandDetail(new URL(url));
+      else if (no) loadDemandDraft(no);
+    }
     activatePage(key, false);
   }
 
@@ -249,7 +259,7 @@
     const frame = frames.find((item) => item.dataset.page === activePage);
     if (!frame) return;
     showLoading();
-    if (activePage === "logistics-demand-list" || (activePage === "customer-demand-detail" && demandDraftUrl())) {
+    if (activePage === "logistics-demand-list" || activePage === "customer-demand-detail") {
       const url = new URL(frame.src);
       url.searchParams.set("refresh", Date.now());
       frame.src = url.href;
@@ -276,7 +286,7 @@
       frame.contentWindow.postMessage({
         type: "ct-" + channel + "-action-run",
         documentId,
-        orderNo: context.no,
+        documentNo: context.no,
         key
       }, externalActions.targetOrigin);
     }, emptyText);
@@ -324,8 +334,8 @@
   }
 
   if (externalActions) {
-    bindActionMenu("external", ["demand", "order"]);
-    bindActionMenu("internal", ["internal-order"], "请打开客户订单详情，或在列表中勾选一张订单");
+    bindActionMenu("external", ["demand-list", "demand", "order"]);
+    bindActionMenu("internal", ["internal-demand"], "请打开租船订舱单详情");
   }
 
   window.addEventListener("hashchange", activatePageFromHistory);
@@ -340,6 +350,27 @@
       loadDemandDraft(event.data.no);
       activatePage("customer-demand-detail", true);
       event.ports[0]?.postMessage(true);
+      return;
+    }
+    if (event.data.type === "ct-open-demand-detail" && activePage === "customer-demand-list"
+      && event.source === activeFrame()?.contentWindow && sameDemandOrigin && typeof event.data.url === "string") {
+      const url = new URL(event.data.url, window.location.href);
+      const detailPage = new URL(pages["customer-demand-detail"].file, window.location.href);
+      if (url.origin !== detailPage.origin || url.pathname !== detailPage.pathname) return;
+      loadDemandDetail(url);
+      activatePage("customer-demand-detail", true);
+      event.ports[0]?.postMessage(true);
+      return;
+    }
+    if (event.data.type === "ct-return-from-demand-detail" && activePage === "customer-demand-detail"
+      && event.source === demandDetailFrame.contentWindow && sameDemandOrigin) {
+      activatePage("customer-demand-list", true);
+      event.ports[0]?.postMessage(true);
+      if (event.data.withdrawn) {
+        const url = new URL(pages["customer-demand-detail"].file, window.location.href);
+        url.searchParams.set("embed", "1");
+        loadDemandDetail(url);
+      }
       return;
     }
     if (event.data.type === "ct-return-from-demand-draft" && activePage === "customer-demand-detail"

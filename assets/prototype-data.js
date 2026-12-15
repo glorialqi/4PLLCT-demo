@@ -587,47 +587,6 @@
     return Array.isArray(plans) ? plans : [];
   }
 
-  function syncServiceRequirementPlan(order) {
-    const arrangementStatus = customerOrderArrangementStatus(order);
-    if (!order?.no || !arrangementStatus) return { error: '当前订单不在可同步的安排状态。' };
-    if (window.PrototypeAccess && !window.PrototypeAccess.can('customerOrders.edit')) {
-      return { error: '当前角色没有同步服务要求方案的权限。' };
-    }
-    if (!navigator.onLine) return { error: '网络连接已断开，恢复后请重试。' };
-    const routeState = order.routeState || {};
-    const plans = listServiceRequirementPlans();
-    const previous = plans.find((plan) => plan.orderNo === order.no);
-    const unit = String(order.total || '').replace(/^[\d.]+\s*/, '') || routeState.orderProducts?.[0]?.standardUnit || '';
-    const plan = {
-      no: previous?.no || 'SRP-' + order.no,
-      orderNo: order.no,
-      orderVersion: order.orderVersion || '1.0',
-      orderStatus: order.status,
-      arrangementStatus,
-      customer: order.customer,
-      sourceNo: order.creationSourceNo || order.sourceNo || '',
-      serviceScope: order.serviceScope || [],
-      goods: order.goods,
-      total: Number(order.orderGoodsQuantity),
-      arranged: Math.max(0, Number(order.generatedLogisticsDemandQuantity)),
-      unit,
-      origin: order.origin,
-      destination: order.destination,
-      transportType: order.transportType,
-      loadType: order.loadType,
-      products: routeState.orderProducts?.length
-        ? routeState.orderProducts
-        : (routeState.routes || []).flatMap((route) => route.items || []).filter((item) => !item.linkedItemId),
-      routes: routeState.routes || [],
-      serviceRequirements: routeState.serviceRequirements || {},
-      syncedAt: new Date().toISOString()
-    };
-    if (!writeJson(localStorage, serviceRequirementPlansKey, [plan, ...plans.filter((item) => item.orderNo !== order.no)])) {
-      return { error: '服务要求方案保存失败，请重试。' };
-    }
-    return { plan };
-  }
-
   const logisticsSourceFields = {
     no: '客户订单编号',
     customer: '客户',
@@ -703,7 +662,6 @@
     clearDraft,
     listLogisticsDrafts,
     listServiceRequirementPlans,
-    syncServiceRequirementPlan,
     orderForLogisticsDemand,
     openLogisticsDraft
   };
